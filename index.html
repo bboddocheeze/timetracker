@@ -1,0 +1,2803 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>타임트래커</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --focus:   #3B82F6;
+      --ops:     #10B981;
+      --waste:   #EF4444;
+      --bg:      #F9FAFB;
+      --surface: #FFFFFF;
+      --border:  #E5E7EB;
+      --text:    #111827;
+      --muted:   #9CA3AF;
+      --hover:   #F3F4F6;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Apple SD Gothic Neo', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      min-height: 100vh;
+    }
+
+    /* ── HEADER ── */
+    .header {
+      position: sticky; top: 0; z-index: 100;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      height: 52px;
+      display: flex; align-items: center; gap: 14px;
+    }
+    .header > .hdr-actions { margin-left: auto; }
+    .header-title { font-size: 16px; font-weight: 700; white-space: nowrap; }
+
+    .view-tabs { display: flex; background: var(--bg); border-radius: 8px; padding: 3px; gap: 2px; }
+    .view-tab {
+      padding: 5px 14px; border-radius: 6px; border: none;
+      background: none; cursor: pointer; font-size: 13px;
+      color: var(--muted); transition: all .15s; font-family: inherit;
+    }
+    .view-tab.active {
+      background: var(--surface); color: var(--text);
+      font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.1);
+    }
+
+    .date-nav { display: flex; align-items: center; gap: 6px; position: absolute; left: 50%; transform: translateX(-50%); }
+    .nav-btn {
+      width: 28px; height: 28px; border-radius: 6px;
+      border: 1px solid var(--border); background: var(--surface);
+      cursor: pointer; font-size: 17px; color: var(--muted);
+      display: flex; align-items: center; justify-content: center;
+      transition: background .1s;
+    }
+    .nav-btn:hover { background: var(--hover); }
+    .date-label { font-size: 13px; font-weight: 600; min-width: 162px; text-align: center; }
+
+    .hdr-actions { display: flex; gap: 6px; align-items: center; }
+    .btn {
+      padding: 5px 11px; border-radius: 6px;
+      border: 1px solid var(--border); background: var(--surface);
+      cursor: pointer; font-size: 12px; color: var(--muted);
+      transition: all .15s; white-space: nowrap; font-family: inherit;
+    }
+    .btn:hover { background: var(--hover); color: var(--text); }
+    .btn-dark { background: var(--text); color: #fff; border-color: var(--text); }
+    .btn-dark:hover { opacity: .85; color: #fff; }
+    .btn-icon {
+      width: 32px; height: 32px; padding: 0; border-radius: 6px;
+      border: 1px solid var(--border); background: var(--surface);
+      cursor: pointer; color: var(--muted);
+      display: flex; align-items: center; justify-content: center;
+      transition: all .15s;
+    }
+    .btn-icon:hover { background: var(--hover); color: var(--text); }
+    .btn-icon svg { width: 15px; height: 15px; }
+
+    /* ── SETTINGS MODAL ── */
+    .settings-overlay {
+      display: none; position: fixed; inset: 0; z-index: 200;
+      background: rgba(0,0,0,.4);
+      align-items: center; justify-content: center;
+    }
+    .settings-modal {
+      width: min(820px, 92vw); height: min(600px, 82vh);
+      background: var(--surface); border-radius: 14px;
+      overflow: hidden; display: flex; flex-direction: column;
+      box-shadow: 0 20px 60px rgba(0,0,0,.25);
+    }
+    .settings-header {
+      display: flex; align-items: center; height: 52px;
+      border-bottom: 1px solid var(--border); flex-shrink: 0;
+    }
+    .settings-nav-label {
+      width: 200px; min-width: 200px; height: 100%;
+      display: flex; align-items: center; padding: 0 20px;
+      background: #4b5373; color: white;
+      font-size: 14px; font-weight: 700;
+    }
+    .settings-content-title {
+      flex: 1; padding: 0 24px;
+      font-size: 14px; font-weight: 700;
+    }
+    .settings-close-btn {
+      width: 34px; height: 34px; margin-right: 12px;
+      border-radius: 6px; border: none; background: none;
+      cursor: pointer; color: var(--muted);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; flex-shrink: 0;
+    }
+    .settings-close-btn:hover { background: var(--hover); color: var(--text); }
+    .settings-body { display: flex; flex: 1; overflow: hidden; }
+    .settings-nav {
+      width: 200px; min-width: 200px; background: #4b5373;
+      padding: 10px 8px; display: flex; flex-direction: column; gap: 2px;
+    }
+    .settings-nav-item {
+      width: 100%; padding: 9px 14px; border-radius: 8px;
+      border: none; background: none; cursor: pointer;
+      font-size: 13px; color: rgba(255,255,255,.7);
+      text-align: left; font-family: inherit;
+      transition: background .1s, color .1s;
+    }
+    .settings-nav-item:hover { background: rgba(255,255,255,.1); color: white; }
+    .settings-nav-item.active { background: rgba(255,255,255,.18); color: white; font-weight: 600; }
+    .settings-content { flex: 1; overflow-y: auto; padding: 24px; }
+
+    /* ── MAIN ── */
+    .main { max-width: 1300px; margin: 0 auto; padding: 20px 24px; }
+
+    /* ── STATS BAR ── */
+    .stats-bar {
+      display: grid; grid-template-columns: repeat(3, 1fr) 2fr;
+      gap: 10px; margin-bottom: 16px;
+    }
+    .stat-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px 16px;
+    }
+    .stat-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .stat-value { font-size: 24px; font-weight: 700; }
+    .stat-pct   { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .stat-card.fc .stat-value { color: var(--focus); }
+    .stat-card.op .stat-value { color: var(--ops); }
+    .stat-card.ws .stat-value { color: var(--waste); }
+    .dist-bar {
+      height: 10px; border-radius: 5px; background: var(--border);
+      overflow: hidden; display: flex; margin-top: 10px;
+    }
+    .dist-seg { height: 100%; transition: width .3s; }
+    .dist-legend { display: flex; gap: 12px; margin-top: 6px; justify-content: center; }
+    .dist-legend span { font-size: 11px; color: var(--muted); }
+
+    /* ── DAILY TABLE ── */
+    .time-table {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; overflow: hidden;
+    }
+    .tbl-head {
+      display: grid; grid-template-columns: 68px 1fr 1fr 92px;
+      border-bottom: 2px solid var(--border); background: var(--bg);
+    }
+    .tbl-hcell {
+      padding: 9px 12px; font-size: 11px; font-weight: 700;
+      color: var(--muted); text-transform: uppercase; letter-spacing: .06em;
+    }
+    .tbl-hcell.cats { text-align: center; }
+
+    .tbl-row {
+      display: grid; grid-template-columns: 68px 1fr 1fr 92px;
+      border-bottom: 1px solid var(--border);
+      border-left: 3px solid transparent; transition: background .1s;
+    }
+    .tbl-row:last-child { border-bottom: none; }
+    .tbl-row:hover { background: #FAFAFA; }
+    .tbl-row.cat-fc { border-left-color: var(--focus); }
+    .tbl-row.cat-op { border-left-color: var(--ops); }
+    .tbl-row.cat-ws { border-left-color: var(--waste); }
+
+    .cell-time {
+      padding: 10px 10px 0; font-size: 12px; font-weight: 700;
+      color: var(--muted); border-right: 1px solid var(--border);
+    }
+    .cell-plan { border-right: 1px solid var(--border); position: relative; }
+    .cell-done { border-right: 1px solid var(--border); position: relative; }
+
+    /* ── ADD CORNER BUTTON ── */
+    .add-corner-btn {
+      position: absolute; top: 6px; right: 6px;
+      width: 20px; height: 20px; border-radius: 4px;
+      border: none; background: none; cursor: pointer;
+      font-size: 17px; line-height: 1; color: #D1D5DB;
+      display: flex; align-items: center; justify-content: center;
+      transition: all .15s; font-family: inherit; z-index: 1;
+    }
+    .add-corner-btn:hover { color: var(--text); background: var(--hover); }
+
+    /* ── BLOCK LIST ── */
+    /* padding-right: 28px reserves space so del-btn never overlaps the + corner btn */
+    .block-list { padding: 6px 28px 6px 8px; display: flex; flex-direction: column; gap: 1px; min-height: 48px; }
+
+    /* Plan block */
+    .plan-block {
+      display: flex; align-items: flex-start; gap: 5px;
+      padding: 3px 2px; border-radius: 5px;
+    }
+    .plan-block:hover .del-btn { opacity: 1; }
+
+    /* Check circle – margin-top aligns it with the first text line */
+    .chk {
+      width: 17px; height: 17px; border-radius: 50%;
+      border: 2px solid #D1D5DB;
+      background: none; cursor: pointer; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      transition: all .18s; font-size: 9px; font-weight: 800;
+      color: transparent; font-family: inherit; line-height: 1;
+      margin-top: 2px;
+    }
+    .plan-block:hover .chk { border-color: #6EE7B7; color: #6EE7B7; }
+    .chk.on { background: var(--ops); border-color: var(--ops); color: #fff; }
+
+    /* Block textarea – grows with content, no scrollbar */
+    .bi {
+      flex: 1; border: none; background: transparent;
+      font-family: inherit; font-size: 13px; color: var(--text);
+      outline: none; line-height: 1.5; padding: 0; min-width: 0;
+      resize: none; overflow: hidden; height: 0;  /* JS sets exact height via biResize */
+      display: block;
+    }
+    .bi::placeholder { color: #D1D5DB; }
+    .bi.struck { text-decoration: line-through; color: var(--muted); }
+
+    /* Delete button – margin-top aligns it with first text line */
+    .del-btn {
+      opacity: 0; width: 18px; height: 18px; border-radius: 4px;
+      border: none; background: none; cursor: pointer;
+      color: var(--muted); font-size: 14px; line-height: 1;
+      display: flex; align-items: center; justify-content: center;
+      transition: all .15s; flex-shrink: 0; margin-top: 1px;
+    }
+    .del-btn:hover { background: rgba(239,68,68,.1); color: var(--waste); }
+    .done-block:hover .del-btn { opacity: 1; }
+
+    /* Done block */
+    .done-block {
+      display: flex; align-items: flex-start; gap: 6px;
+      padding: 3px 2px; border-radius: 5px;
+    }
+
+    /* Done indicator */
+    .di {
+      width: 7px; height: 7px; border-radius: 50%;
+      flex-shrink: 0; border: 1.5px solid #D1D5DB;
+      margin-top: 5px;   /* vertically center with first text line */
+    }
+    .di.fp { background: var(--ops); border-color: var(--ops); } /* from plan */
+    .di.mn { background: var(--muted); border-color: var(--muted); opacity: .5; } /* manual */
+
+    /* ── DRAG & DROP ── */
+    .drag-handle {
+      width: 12px; flex-shrink: 0; cursor: grab;
+      color: #D1D5DB; font-size: 14px; line-height: 1;
+      display: flex; align-items: flex-start; justify-content: center;
+      opacity: 0; transition: opacity .15s; user-select: none;
+      padding-top: 2px;
+    }
+    .plan-block:hover .drag-handle,
+    .done-block:hover .drag-handle { opacity: 1; }
+    .drag-handle:active { cursor: grabbing; }
+    /* neutralise the browser's default "draggable" hand cursor on the whole block */
+    .plan-block[draggable], .done-block[draggable] { cursor: default; }
+    .plan-block.dragging, .done-block.dragging { opacity: .3; }
+    /* insertion-line indicators */
+    .plan-block.drag-before, .done-block.drag-before {
+      box-shadow: inset 0 2px 0 var(--focus);
+    }
+    .plan-block.drag-after, .done-block.drag-after {
+      box-shadow: inset 0 -2px 0 var(--focus);
+    }
+
+    /* Category buttons */
+    .cell-cats {
+      display: flex; align-items: flex-start;
+      justify-content: center; gap: 5px; padding: 10px 4px;
+    }
+    .cat-btn {
+      width: 24px; height: 24px; border-radius: 5px;
+      border: 1.5px solid currentColor; background: none;
+      cursor: pointer; font-size: 11px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      transition: all .15s; font-family: inherit;
+    }
+    .cat-btn.fc { color: var(--focus); }
+    .cat-btn.op { color: var(--ops); }
+    .cat-btn.ws { color: var(--waste); }
+    .cat-btn.fc.on { background: var(--focus); color: #fff; }
+    .cat-btn.op.on { background: var(--ops);   color: #fff; }
+    .cat-btn.ws.on { background: var(--waste); color: #fff; }
+
+    /* Lunch row */
+    .tbl-row.is-lunch { background: #FFFBEB; }
+    .tbl-row.is-lunch:hover { background: #FEF9C3; }
+    .lunch-label { font-size: 11px; color: #92400E; font-weight: 600; display: block; }
+
+    /* ── WEEKLY VIEW ── */
+    .weekly-wrap { display: flex; flex-direction: column; gap: 16px; }
+    .week-grid {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; overflow: hidden;
+      display: grid; grid-template-columns: repeat(7, 1fr);
+    }
+    .week-head-cell {
+      padding: 9px 10px; text-align: center;
+      font-size: 11px; font-weight: 700; color: var(--muted);
+      border-bottom: 2px solid var(--border); background: var(--bg);
+    }
+    .week-head-cell.is-today { color: var(--focus); }
+    .week-day-cell {
+      padding: 12px 10px; border-right: 1px solid var(--border);
+      min-height: 180px; cursor: pointer; transition: background .1s;
+    }
+    .week-day-cell:last-child { border-right: none; }
+    .week-day-cell:hover { background: var(--hover); }
+    .week-day-cell.is-today { background: rgba(59,130,246,.04); }
+    .week-day-num { font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+    .week-day-cell.is-today .week-day-num { color: var(--focus); }
+    .mini-bar { height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; display: flex; margin-bottom: 8px; }
+    .mini-seg { height: 100%; }
+    .week-stats { display: flex; flex-direction: column; gap: 4px; }
+    .week-stat { display: flex; align-items: center; gap: 6px; font-size: 11px; }
+    .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+    .empty-day { font-size: 11px; color: #D1D5DB; margin-top: 6px; }
+
+    /* ── MONTHLY VIEW ── */
+    .monthly-wrap { display: flex; flex-direction: column; gap: 16px; }
+    .month-grid {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; overflow: hidden;
+      display: grid; grid-template-columns: repeat(7, 1fr);
+    }
+    .month-head-cell {
+      padding: 8px; text-align: center;
+      font-size: 11px; font-weight: 700; color: var(--muted);
+      border-bottom: 2px solid var(--border); background: var(--bg);
+    }
+    .month-day-cell {
+      padding: 7px 8px; border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      min-height: 76px; cursor: pointer; transition: background .1s;
+    }
+    .month-day-cell:nth-child(7n) { border-right: none; }
+    .month-day-cell:hover { background: var(--hover); }
+    .month-day-cell.is-today { background: rgba(59,130,246,.05); }
+    .month-day-cell.other { opacity: .38; }
+    .month-day-num { font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+    .today-circle {
+      width: 20px; height: 20px; border-radius: 50%;
+      background: var(--focus); color: #fff;
+      font-size: 11px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center;
+      margin-bottom: 4px;
+    }
+    .month-mini-bar { height: 3px; border-radius: 2px; background: var(--border); overflow: hidden; display: flex; margin-bottom: 3px; }
+    .month-dots { display: flex; gap: 2px; flex-wrap: wrap; }
+    .mdot { width: 4px; height: 4px; border-radius: 50%; }
+
+    /* ── MODAL ── */
+    .overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,.35);
+      display: flex; align-items: center; justify-content: center; z-index: 500;
+    }
+    .modal {
+      background: var(--surface); border-radius: 14px;
+      width: 560px; max-height: 82vh;
+      box-shadow: 0 20px 60px rgba(0,0,0,.18);
+      display: flex; flex-direction: column;
+    }
+    .modal-head {
+      padding: 18px 22px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+      position: sticky; top: 0; background: var(--surface); border-radius: 14px 14px 0 0;
+    }
+    .modal-title { font-size: 15px; font-weight: 700; }
+    .modal-body  { padding: 18px 22px; overflow-y: auto; }
+    .modal-foot  {
+      padding: 14px 22px; border-top: 1px solid var(--border);
+      display: flex; justify-content: flex-end; gap: 8px;
+    }
+    .tpl-row { display: grid; grid-template-columns: 62px 1fr; align-items: start; gap: 8px; margin-bottom: 7px; }
+    .tpl-time { font-size: 12px; font-weight: 700; color: var(--muted); padding-top: 9px; }
+    .tpl-input {
+      border: 1px solid var(--border); border-radius: 6px;
+      padding: 7px 10px; font-family: inherit; font-size: 13px;
+      width: 100%; resize: none; min-height: 36px; transition: border-color .15s;
+    }
+    .tpl-input:focus { outline: none; border-color: var(--focus); }
+
+    /* ── MEMO BAR ── */
+    .memo-bar {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px;
+    }
+    .memo-panel {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; overflow: hidden;
+    }
+    .memo-panel.tmrw { border-color: #FDE68A; }
+
+    .memo-panel-head {
+      display: flex; align-items: center; gap: 6px;
+      padding: 8px 10px 8px 12px;
+      border-bottom: 1px solid var(--border); background: var(--bg);
+    }
+    .memo-panel.tmrw .memo-panel-head { background: #FFFBEB; border-bottom-color: #FDE68A; }
+    .memo-panel-title { font-size: 12px; font-weight: 700; }
+    .memo-panel-date  { font-size: 11px; color: var(--muted); margin-left: auto; }
+
+    /* + button in memo panel header */
+    .memo-add-btn {
+      width: 20px; height: 20px; border-radius: 4px; border: none;
+      background: none; cursor: pointer; font-size: 17px; line-height: 1;
+      color: #D1D5DB; display: flex; align-items: center; justify-content: center;
+      transition: all .15s; margin-left: 6px; flex-shrink: 0;
+    }
+    .memo-add-btn:hover { color: var(--text); background: var(--hover); }
+
+    .memo-block-list {
+      padding: 6px 8px; min-height: 36px;
+      display: flex; flex-direction: column; gap: 1px;
+    }
+    .memo-empty { font-size: 12px; color: #C9CDD4; padding: 4px; font-style: italic; }
+
+    /* Today items — draggable to Plan */
+    .yday-item {
+      display: flex; align-items: flex-start; gap: 7px;
+      padding: 3px 4px; border-radius: 4px;
+      cursor: grab; transition: background .1s;
+    }
+    .yday-item:hover { background: rgba(59,130,246,.06); }
+    .yday-item:active { cursor: grabbing; }
+    .yday-item.dragging { opacity: .35; }
+    /* tiny grab handle that appears on hover */
+    .yday-drag {
+      width: 11px; flex-shrink: 0; color: #D1D5DB; font-size: 12px; line-height: 1;
+      opacity: 0; transition: opacity .15s; padding-top: 3px; user-select: none;
+    }
+    .yday-item:hover .yday-drag { opacity: 1; }
+    .yday-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--muted); opacity: .35; flex-shrink: 0; margin-top: 5px;
+    }
+    .yday-text { font-size: 13px; color: var(--text); line-height: 1.5; flex: 1; }
+    /* Plan block-list highlight while a memo is dragged over it */
+    .plan-drop-target {
+      background: rgba(59,130,246,.05) !important;
+      outline: 1.5px dashed rgba(59,130,246,.35);
+      outline-offset: -2px; border-radius: 4px;
+    }
+
+    /* Tomorrow items — editable */
+    .tmrw-item {
+      display: flex; align-items: flex-start; gap: 5px;
+      padding: 3px 2px; border-radius: 5px;
+    }
+    .tmrw-item:hover .del-btn { opacity: 1; }
+    .tmrw-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: #F59E0B; flex-shrink: 0; margin-top: 5px;
+    }
+
+    /* ── TODAY TASKS PANEL ── */
+    .task-panel {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; margin-bottom: 16px; overflow: hidden;
+    }
+    .task-panel-head {
+      display: flex; align-items: center; gap: 6px;
+      padding: 8px 10px 8px 12px;
+      border-bottom: 1px solid var(--border); background: var(--bg);
+      cursor: pointer; user-select: none;
+    }
+    .task-panel-head:hover { background: var(--hover); }
+    .task-panel-title { font-size: 12px; font-weight: 700; }
+    .task-count { font-size: 11px; color: var(--muted); }
+    .task-toggle-btn {
+      width: 20px; height: 20px; border-radius: 4px; border: none;
+      background: none; cursor: pointer; font-size: 11px; color: var(--muted);
+      display: flex; align-items: center; justify-content: center; transition: all .15s;
+    }
+    .task-toggle-btn:hover { background: var(--hover); color: var(--text); }
+    /* two-column body */
+    .task-body { display: grid; grid-template-columns: 1fr 1fr; }
+    .task-panel-collapsed .task-body { display: none; }
+    .task-sub-panel { display: flex; flex-direction: column; }
+    .task-sub-panel:first-child { border-right: 1px solid var(--border); }
+    .task-sub-head {
+      display: flex; align-items: center; gap: 6px;
+      padding: 7px 8px 7px 12px;
+      border-bottom: 1px solid var(--border); background: var(--bg);
+      font-size: 12px; font-weight: 700;
+    }
+    .task-sub-label { flex: 1; }
+    .task-sub-count { font-size: 10px; color: var(--muted); font-weight: 400; }
+    .task-sub-progress {
+      width: 48px; height: 4px; border-radius: 99px;
+      background: var(--border); overflow: hidden; flex-shrink: 0;
+    }
+    .task-sub-progress-fill {
+      height: 100%; border-radius: 99px;
+      background: #3B82F6; transition: width .3s;
+    }
+    .task-sub-progress-fill.full { background: #22C55E; }
+    .task-list {
+      padding: 6px 8px; display: flex; flex-direction: column; gap: 1px; min-height: 10px;
+    }
+    .task-item {
+      display: flex; align-items: flex-start; gap: 6px;
+      padding: 3px 4px; border-radius: 4px; transition: background .1s;
+    }
+    .task-item:hover { background: rgba(59,130,246,.04); }
+    .task-item.dragging { opacity: .35; }
+    .task-drag {
+      width: 11px; flex-shrink: 0; color: #D1D5DB; font-size: 12px; line-height: 1;
+      opacity: 0; transition: opacity .15s; padding-top: 3px; user-select: none; cursor: grab;
+    }
+    .task-item:hover .task-drag { opacity: 1; }
+    .task-chk {
+      width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid #D1D5DB;
+      background: none; cursor: pointer; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 9px; font-weight: 800; color: transparent;
+      transition: all .18s; margin-top: 2px; font-family: inherit; line-height: 1;
+    }
+    .task-item:hover .task-chk { border-color: #6EE7B7; color: #6EE7B7; }
+    .task-chk.on { background: var(--ops); border-color: var(--ops); color: #fff; }
+    .task-item:hover .del-btn { opacity: 1; }
+
+    /* ── TOAST ── */
+    .toast {
+      position: fixed; bottom: 22px; right: 22px;
+      background: #1F2937; color: #fff; padding: 10px 16px;
+      border-radius: 8px; font-size: 13px; opacity: 0;
+      transform: translateY(8px); transition: all .25s; pointer-events: none; z-index: 1000;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    /* ── SHARE MODAL ── */
+    .share-modal {
+      background: var(--surface); border-radius: 14px;
+      width: min(860px, 100%); max-height: 90vh;
+      box-shadow: 0 20px 60px rgba(0,0,0,.22);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .share-toolbar {
+      display: flex; align-items: center; gap: 10px;
+      padding: 11px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+      flex-shrink: 0;
+    }
+    .share-toolbar-title { font-size: 14px; font-weight: 700; }
+    .share-toolbar-actions { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+    .share-toggle-plan-btn {
+      padding: 5px 11px; border-radius: 6px;
+      border: 1px solid var(--border); background: var(--surface);
+      cursor: pointer; font-size: 12px; color: var(--muted);
+      transition: all .15s; font-family: inherit; white-space: nowrap;
+    }
+    .share-toggle-plan-btn:hover { background: var(--hover); color: var(--text); }
+    .share-toggle-plan-btn.active { background: #EFF6FF; color: var(--focus); border-color: #BFDBFE; }
+    .share-icon-btn {
+      width: 32px; height: 32px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--surface);
+      cursor: pointer; font-size: 16px;
+      display: flex; align-items: center; justify-content: center;
+      transition: all .15s;
+    }
+    .share-icon-btn:hover { background: var(--hover); }
+    .share-icon-btn.close { border: none; color: var(--muted); }
+    .share-icon-btn.close:hover { background: var(--hover); color: var(--text); }
+    .share-folder-btn {
+      display: flex; align-items: center; gap: 5px;
+      padding: 5px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--surface);
+      cursor: pointer; font-size: 12px; color: var(--muted);
+      transition: all .15s; font-family: inherit; white-space: nowrap; max-width: 160px;
+    }
+    .share-folder-btn:hover { background: var(--hover); color: var(--text); }
+    .share-folder-btn.has-folder { color: var(--focus); border-color: #BFDBFE; background: #EFF6FF; }
+    .share-folder-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100px; }
+    .share-folder-clear {
+      margin-left: 2px; color: var(--muted); font-size: 11px;
+      line-height: 1; padding: 0 2px; border-radius: 3px;
+    }
+    .share-folder-clear:hover { background: rgba(0,0,0,.1); color: var(--text); }
+
+    /* printable content area */
+    .share-content {
+      overflow-y: auto; flex: 1;
+      padding: 24px 28px;
+      background: #fff;
+    }
+    .share-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 18px; padding-bottom: 14px;
+      border-bottom: 2px solid var(--border);
+    }
+    .share-date { font-size: 18px; font-weight: 700; }
+    .share-stats { display: flex; gap: 8px; }
+    .share-stat {
+      font-size: 12px; font-weight: 600;
+      padding: 3px 10px; border-radius: 12px;
+    }
+    .share-stat-fc { background: rgba(59,130,246,.1); color: var(--focus); }
+    .share-stat-op { background: rgba(16,185,129,.1); color: var(--ops); }
+    .share-stat-ws { background: rgba(239,68,68,.1); color: var(--waste); }
+
+    .share-table { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+    .share-table-head, .share-row {
+      display: grid;
+      grid-template-columns: 64px 1fr 1fr;
+    }
+    .share-table.hide-plan .share-table-head,
+    .share-table.hide-plan .share-row {
+      grid-template-columns: 64px 1fr;
+    }
+    .share-table.hide-plan [data-share-plan] { display: none; }
+
+    .share-table-head {
+      background: var(--bg);
+      border-bottom: 2px solid var(--border);
+    }
+    .share-table-head > div {
+      padding: 8px 12px; font-size: 11px; font-weight: 700;
+      color: var(--muted); text-transform: uppercase; letter-spacing: .06em;
+    }
+    .share-row {
+      border-bottom: 1px solid var(--border);
+      border-left: 3px solid transparent;
+    }
+    .share-row:last-child { border-bottom: none; }
+    .share-row.share-lunch { background: #FFFBEB; }
+    .share-row.share-row-fc { border-left-color: var(--focus); }
+    .share-row.share-row-op { border-left-color: var(--ops); }
+    .share-row.share-row-ws { border-left-color: var(--waste); }
+
+    .share-cell-time {
+      padding: 10px; font-size: 12px; font-weight: 700;
+      color: var(--muted); border-right: 1px solid var(--border);
+      display: flex; align-items: flex-start;
+    }
+    .share-cell-plan {
+      padding: 8px 12px; border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .share-cell-done {
+      padding: 8px 12px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .share-item {
+      display: flex; align-items: flex-start; gap: 7px;
+      font-size: 13px; line-height: 1.5;
+    }
+    .share-item-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      flex-shrink: 0; margin-top: 5px;
+    }
+    .share-dot-plan { background: #D1D5DB; }
+    .share-dot-done { background: var(--ops); }
+    .share-dot-plan-done { background: var(--ops); }
+    .share-item-struck { text-decoration: line-through; color: var(--muted); }
+    .share-empty { font-size: 12px; color: #D1D5DB; }
+    .share-done-text {
+      outline: none; border-radius: 3px;
+      min-width: 20px; word-break: break-word;
+      transition: background .12s;
+    }
+    .share-done-text:focus {
+      background: #F0FDF4;
+    }
+    .share-done-text:empty::before {
+      content: attr(data-placeholder);
+      color: #D1D5DB; pointer-events: none;
+    }
+    .share-cat {
+      font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px;
+    }
+    .share-cat-fc { background: rgba(59,130,246,.12); color: var(--focus); }
+    .share-cat-op { background: rgba(16,185,129,.12); color: var(--ops); }
+    .share-cat-ws { background: rgba(239,68,68,.12); color: var(--waste); }
+    .share-no-data {
+      padding: 40px; text-align: center; color: var(--muted); font-size: 13px;
+    }
+
+    /* ── Report Section (데일리 뷰 하단) ── */
+    .report-section { margin: 16px 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+    .report-section-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px;
+      background: var(--row-alt); font-weight: 600; font-size: 13px; }
+    .report-cat-btns { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px;
+      border-bottom: 1px solid var(--border); align-items: center; }
+    .report-add-btn { display: inline-flex; align-items: center; justify-content: center;
+      height: 26px; padding: 0 12px; border-radius: 16px; border: none; cursor: pointer;
+      font-size: 12px; font-weight: 500; font-family: inherit; line-height: 1;
+      transition: filter .15s; white-space: nowrap; }
+    .report-add-btn:hover { filter: brightness(.92); }
+    .report-entry-list { padding: 6px 8px; }
+    .report-entry { display: flex; align-items: center; gap: 6px; padding: 4px 2px;
+      border-radius: 4px; }
+    .report-entry:hover { background: var(--row-alt); }
+    .report-drag { cursor: grab; color: var(--muted); font-size: 14px; padding: 0 2px;
+      user-select: none; }
+    .report-tag { display: inline-flex; align-items: center; justify-content: center;
+      padding: 0 8px; height: 22px; border-radius: 10px; font-size: 11px; font-weight: 600;
+      white-space: nowrap; width: 82px; text-align: center; flex-shrink: 0; box-sizing: border-box; }
+    .report-input { flex: 1; border: none; background: transparent; font-size: 13px;
+      outline: none; font-family: inherit; padding: 2px 4px; color: var(--text); }
+    .report-input:focus { background: #fff; border-radius: 3px; box-shadow: 0 0 0 2px #bfdbfe; }
+    .report-del { background: none; border: none; cursor: pointer; color: var(--border);
+      padding: 0 4px; font-size: 14px; line-height: 1; }
+    .report-del:hover { color: var(--waste); }
+    .report-empty-msg { color: var(--muted); font-size: 13px; padding: 10px 6px; }
+
+    /* ── Report Tab ── */
+    .report-view { padding: 16px; max-width: 900px; margin: 0 auto; }
+    .report-subnav { display: flex; border-bottom: 2px solid var(--border); margin-bottom: 16px; }
+    .report-subnav-btn { padding: 6px 16px; background: none; border: none; cursor: pointer;
+      font-size: 13px; color: var(--muted); border-bottom: 2px solid transparent;
+      margin-bottom: -2px; font-family: inherit; }
+    .report-subnav-btn.active { color: var(--focus); border-bottom-color: var(--focus); font-weight: 600; }
+    .report-accordion-item { border: 1px solid var(--border); border-radius: 8px;
+      margin-bottom: 8px; overflow: hidden; }
+    .report-accordion-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px;
+      cursor: pointer; font-size: 13px; font-weight: 600; background: var(--row-alt); }
+    .report-accordion-head:hover { background: var(--hover); }
+    .report-accordion-body { padding: 8px 14px; }
+    .report-cat-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .report-cat-tab { padding: 5px 14px; border-radius: 16px; border: 1px solid var(--border);
+      background: #fff; cursor: pointer; font-size: 12px; font-weight: 500; font-family: inherit; }
+    .report-cat-tab:hover { background: var(--hover); }
+    .report-cat-tab.active { border-color: transparent; }
+    .report-list-item { display: flex; align-items: baseline; gap: 10px; padding: 7px 4px;
+      border-bottom: 1px solid var(--border); cursor: pointer; font-size: 13px; }
+    .report-list-item:hover { background: var(--row-alt); }
+    .report-list-date { color: var(--muted); font-size: 11px; white-space: nowrap; }
+    .report-list-text { flex: 1; color: var(--text); }
+    .report-tab-empty { color: var(--muted); font-size: 13px; padding: 24px 0; text-align: center; }
+
+    /* ── Share Report ── */
+    .share-report { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
+    .share-report-title { font-size: 11px; font-weight: 700; color: var(--muted);
+      margin-bottom: 6px; letter-spacing: .05em; }
+    .share-report-row { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; font-size: 12px; }
+    .share-report-badge { padding: 1px 6px; border-radius: 8px; font-size: 10px;
+      font-weight: 600; white-space: nowrap; }
+    .share-report-text { flex: 1; color: var(--text); outline: none; }
+    .share-report-del { background: none; border: none; cursor: pointer;
+      color: var(--muted); font-size: 12px; line-height: 1; }
+    .share-report-del:hover { color: var(--waste); }
+    .share-report-row.soft-deleted { opacity: .3; }
+    /* ── Export/Import Modal ── */
+    .ei-modal { background:#fff; border-radius:12px; padding:24px; width:360px;
+      max-width:94vw; box-shadow:0 8px 32px rgba(0,0,0,.18); }
+    .ei-modal h3 { margin:0 0 16px; font-size:15px; font-weight:700; }
+    .ei-section { margin-bottom:16px; }
+    .ei-section-title { font-size:11px; font-weight:700; color:var(--muted);
+      letter-spacing:.06em; text-transform:uppercase; margin-bottom:8px; }
+    .ei-row { display:flex; gap:8px; margin-bottom:6px; }
+    .ei-btn { flex:1; padding:8px 0; border-radius:8px; border:1px solid var(--border);
+      background:#fff; cursor:pointer; font-size:13px; font-family:inherit;
+      font-weight:500; transition:background .15s; }
+    .ei-btn:hover { background:var(--row-alt); }
+    .ei-btn.primary { background:#1d4ed8; color:#fff; border-color:#1d4ed8; }
+    .ei-btn.primary:hover { background:#1e40af; }
+    .ei-divider { border:none; border-top:1px solid var(--border); margin:16px 0; }
+    .ei-warning { font-size:11px; color:#ef4444; margin-top:4px; }
+    .ei-merge-choice { display:flex; gap:8px; margin-top:8px; }
+    .ei-merge-choice label { flex:1; display:flex; align-items:center; gap:6px;
+      padding:8px 10px; border:1px solid var(--border); border-radius:8px;
+      cursor:pointer; font-size:12px; }
+    .ei-merge-choice input[type=radio] { accent-color:#1d4ed8; }
+  </style>
+</head>
+<body>
+
+<!-- ── HEADER ── -->
+<header class="header">
+  <div class="header-title">⏱ 타임트래커</div>
+  <div class="view-tabs">
+    <button class="view-tab active" data-v="daily"   onclick="setView('daily')">일간</button>
+    <button class="view-tab"        data-v="weekly"  onclick="setView('weekly')">주간</button>
+    <button class="view-tab"        data-v="monthly" onclick="setView('monthly')">월간</button>
+    <button class="view-tab"        data-v="report"  onclick="setView('report')">리포트</button>
+  </div>
+  <div class="date-nav">
+    <button class="nav-btn" onclick="navPrev()">&#8249;</button>
+    <div class="date-label" id="date-label"></div>
+    <button class="nav-btn" onclick="navNext()">&#8250;</button>
+  </div>
+  <div class="hdr-actions">
+    <button class="btn" onclick="applyTemplate()">템플릿 적용</button>
+    <button class="btn" onclick="openShareModal()">공유하기</button>
+    <button class="btn-icon" onclick="openSettingsPanel()" title="설정">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+      </svg>
+    </button>
+    <button class="btn btn-dark" onclick="goToday()">오늘</button>
+  </div>
+</header>
+
+<!-- ── SETTINGS MODAL ── -->
+<div class="settings-overlay" id="settings-overlay" onclick="if(event.target===this)closeSettingsPanel()">
+  <div class="settings-modal">
+    <div class="settings-header">
+      <div class="settings-nav-label">설정</div>
+      <div class="settings-content-title" id="settings-content-title"></div>
+      <button class="settings-close-btn" onclick="closeSettingsPanel()">✕</button>
+    </div>
+    <div class="settings-body">
+      <div class="settings-nav">
+        <button class="settings-nav-item" data-menu="template" onclick="showSettingsMenu('template')">📋 템플릿 편집</button>
+        <button class="settings-nav-item" data-menu="export" onclick="showSettingsMenu('export')">⬇↑ 내보내기/가져오기</button>
+      </div>
+      <div class="settings-content" id="settings-content"></div>
+    </div>
+  </div>
+</div>
+
+<div class="main" id="main"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   CONSTANTS & STATE
+============================================================ */
+const SLOTS        = ['07:00','08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00','19:00','20:00','21:00','22:00'];
+const LUNCH        = '12:00';
+const DAYS_KO      = ['일','월','화','수','목','금','토'];
+const DAYS_ORDERED = ['월','화','수','목','금','토','일'];
+const REPORT_CATS  = ['컨디션','개선/적용점','느낀점','힘든점','감사한일'];
+const REPORT_COLORS = {
+  '컨디션':    { bg:'#dbeafe', color:'#1e40af' },
+  '개선/적용점':{ bg:'#dcfce7', color:'#166534' },
+  '느낀점':    { bg:'#fce7f3', color:'#9d174d' },
+  '힘든점':    { bg:'#fee2e2', color:'#991b1b' },
+  '감사한일':  { bg:'#fef3c7', color:'#92400e' },
+};
+
+let cur  = today0();
+let view = 'daily';
+
+function today0() { const d = new Date(); d.setHours(0,0,0,0); return d; }
+function pad(n)   { return String(n).padStart(2,'0'); }
+function tid(t)   { return t.replace(':',''); }   // '09:00' → '0900'
+function genId()  { return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+/* ============================================================
+   STORAGE
+============================================================ */
+function load()     { try { return JSON.parse(localStorage.getItem('tt_data') || '{}'); } catch { return {}; } }
+function save(d)    { localStorage.setItem('tt_data', JSON.stringify(d)); }
+function loadTpl()  { try { return JSON.parse(localStorage.getItem('tt_tpl')  || '{}'); } catch { return {}; } }
+function saveTpl(t) { localStorage.setItem('tt_tpl', JSON.stringify(t)); }
+
+function dk(date) {
+  return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}`;
+}
+
+/* Old format: { plan:'', done:'', cat:'' }
+   New format: { plans:[{id,text,completed}], dones:[{id,text,fromPlanId}], cat:'' } */
+function migrate(s) {
+  if (!s) return { plans:[], dones:[], cat:'' };
+  if (Array.isArray(s.plans)) return s;
+  const plans = (s.plan||'').split('\n').filter(l=>l.trim()).map(l=>({ id:genId(), text:l.trim(), completed:false }));
+  const dones = (s.done||'').split('\n').filter(l=>l.trim()).map(l=>({ id:genId(), text:l.trim(), fromPlanId:null }));
+  return { plans, dones, cat: s.cat||'' };
+}
+
+/* Load + migrate one slot, call fn(slot), then save */
+function withSlot(key, time, fn) {
+  const data = load();
+  if (!data[key])              data[key] = { slots:{} };
+  if (!data[key].slots[time])  data[key].slots[time] = { plans:[], dones:[], cat:'' };
+  else                         data[key].slots[time] = migrate(data[key].slots[time]);
+  fn(data[key].slots[time]);
+  save(data);
+}
+
+/* ============================================================
+   STATS
+============================================================ */
+function dayStats(key) {
+  const data = load();
+  if (!data[key]) return { fc:0, op:0, ws:0, tot:0 };
+  let fc=0,op=0,ws=0;
+  Object.values(data[key].slots||{}).forEach(s=>{
+    const cat=(s.cat||'');
+    if(cat==='집중')fc++; else if(cat==='운영')op++; else if(cat==='낭비')ws++;
+  });
+  return {fc,op,ws,tot:fc+op+ws};
+}
+function pct(a,tot){ return tot?Math.round(a/tot*100):0; }
+
+/* ============================================================
+   NAVIGATION
+============================================================ */
+function navPrev() {
+  if(view==='daily')       cur.setDate(cur.getDate()-1);
+  else if(view==='weekly') cur.setDate(cur.getDate()-7);
+  else                     cur.setMonth(cur.getMonth()-1);
+  render();
+}
+function navNext() {
+  if(view==='daily')       cur.setDate(cur.getDate()+1);
+  else if(view==='weekly') cur.setDate(cur.getDate()+7);
+  else                     cur.setMonth(cur.getMonth()+1);
+  render();
+}
+function goToday() { cur=today0(); render(); }
+function goDate(ds) {
+  const [y,m,d]=ds.split('-').map(Number);
+  cur=new Date(y,m-1,d); setView('daily');
+}
+function setView(v) {
+  view=v;
+  document.querySelectorAll('.view-tab').forEach(t=>t.classList.toggle('active',t.dataset.v===v));
+  render();
+}
+
+/* ============================================================
+   RENDER ROUTER
+============================================================ */
+function render() {
+  updateLabel();
+  const el = document.getElementById('main');
+  if(view==='daily') {
+    el.innerHTML = renderDaily();
+    setTimeout(biResizeAll, 0);   // size all textareas after DOM paint
+  } else if(view==='weekly') {
+    el.innerHTML = renderWeekly();
+  } else if(view==='monthly') {
+    el.innerHTML = renderMonthly();
+  } else if(view==='report') {
+    el.innerHTML = renderReport();
+  }
+}
+
+function updateLabel() {
+  const el = document.getElementById('date-label');
+  if(view==='daily') {
+    el.textContent=`${cur.getFullYear()}.${pad(cur.getMonth()+1)}.${pad(cur.getDate())} (${DAYS_KO[cur.getDay()]})`;
+  } else if(view==='weekly') {
+    const ws=weekStart(cur), we=new Date(ws); we.setDate(we.getDate()+6);
+    el.textContent=`${ws.getMonth()+1}/${ws.getDate()} – ${we.getMonth()+1}/${we.getDate()}`;
+  } else {
+    el.textContent=`${cur.getFullYear()}년 ${cur.getMonth()+1}월`;
+  }
+}
+
+/* ============================================================
+   SHARED STATS BAR HTML
+============================================================ */
+function statsBarHTML(fc, op, ws, prefix) {
+  const tot=fc+op+ws||1;
+  const fp=pct(fc,tot), op2=pct(op,tot), wp=pct(ws,tot);
+  return `<div class="stats-bar">
+    <div class="stat-card fc">
+      <div class="stat-label">${prefix}집중</div>
+      <div class="stat-value">${fc}h</div>
+      <div class="stat-pct">${fp}%</div>
+    </div>
+    <div class="stat-card op">
+      <div class="stat-label">${prefix}운영</div>
+      <div class="stat-value">${op}h</div>
+      <div class="stat-pct">${op2}%</div>
+    </div>
+    <div class="stat-card ws">
+      <div class="stat-label">${prefix}낭비</div>
+      <div class="stat-value">${ws}h</div>
+      <div class="stat-pct">${wp}%</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">시간 분포</div>
+      <div class="dist-bar" style="margin-top:14px">
+        <div class="dist-seg" style="width:${fp}%;background:var(--focus)"></div>
+        <div class="dist-seg" style="width:${op2}%;background:var(--ops)"></div>
+        <div class="dist-seg" style="width:${wp}%;background:var(--waste)"></div>
+      </div>
+      <div class="dist-legend">
+        <span style="color:var(--focus)">● 집중</span>
+        <span style="color:var(--ops)">● 운영</span>
+        <span style="color:var(--waste)">● 낭비</span>
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ============================================================
+   DAILY VIEW
+============================================================ */
+function renderDaily() {
+  const key  = dk(cur);
+  const data = load();
+  // ensure all slots exist (migrate if needed)
+  if (!data[key]) data[key] = { slots:{} };
+  SLOTS.forEach(t => {
+    if (!data[key].slots[t]) data[key].slots[t] = { plans:[], dones:[], cat:'' };
+    else data[key].slots[t] = migrate(data[key].slots[t]);
+  });
+  save(data);
+
+  const s = dayStats(key);
+  let html = memoBarHTML() + taskPanelHTML() + statsBarHTML(s.fc, s.op, s.ws, '오늘 ');
+
+  html += `<div class="time-table">
+    <div class="tbl-head">
+      <div class="tbl-hcell">시간</div>
+      <div class="tbl-hcell">Plan</div>
+      <div class="tbl-hcell">Done</div>
+      <div class="tbl-hcell cats">분류</div>
+    </div>`;
+
+  SLOTS.forEach(time => {
+    const slot   = data[key].slots[time];
+    const cat    = slot.cat || '';
+    const catCls = cat==='집중'?'cat-fc':cat==='운영'?'cat-op':cat==='낭비'?'cat-ws':'';
+    const isLunch = time === LUNCH;
+
+    html += `<div class="tbl-row ${catCls}${isLunch?' is-lunch':''}" data-time="${time}">
+      <div class="cell-time">${time}${isLunch?`<span class="lunch-label">🍽 점심</span>`:''}</div>
+      <div class="cell-plan" id="plan-${tid(time)}">
+        <button class="add-corner-btn" onclick="addPlan('${time}')" title="항목 추가">+</button>
+        <div class="block-list" id="planlist-${tid(time)}"
+          ondragover="planListDO(event,'${time}')"
+          ondragleave="planListDL(event)"
+          ondrop="planListDrop(event,'${time}')">${planBlocksHTML(slot.plans, time)}</div>
+      </div>
+      <div class="cell-done" id="done-${tid(time)}">
+        <button class="add-corner-btn" onclick="addDone('${time}')" title="항목 추가">+</button>
+        <div class="block-list" id="donelist-${tid(time)}">${doneBlocksHTML(slot.dones, time)}</div>
+      </div>
+      <div class="cell-cats">
+        <button class="cat-btn fc ${cat==='집중'?'on':''}" data-c="집중" onclick="setCat('${time}','집중')" title="집중">집</button>
+        <button class="cat-btn op ${cat==='운영'?'on':''}" data-c="운영" onclick="setCat('${time}','운영')" title="운영">운</button>
+        <button class="cat-btn ws ${cat==='낭비'?'on':''}" data-c="낭비" onclick="setCat('${time}','낭비')" title="낭비">낭</button>
+      </div>
+    </div>`;
+  });
+
+  html += `</div>`;
+  html += reportSectionHTML(key);
+  return html;
+}
+
+/* ── Plan blocks HTML (items only, no wrapper/add-btn) ── */
+function planBlocksHTML(plans, time) {
+  const t = time;
+  let h = '';
+  (plans||[]).forEach(p => {
+    const done = !!p.completed;
+    h += `<div class="plan-block${done?' done':''}" data-id="${p.id}" draggable="true"
+      ondragstart="blockDS(event,'plan','${t}','${p.id}')"
+      ondragover="blockDO(event,'plan','${t}','${p.id}')"
+      ondragleave="blockDL(event)"
+      ondrop="blockDrop(event,'plan','${t}','${p.id}')"
+      ondragend="blockDE(event)">
+      <div class="drag-handle" onmousedown="_canDrag=true" onmouseup="_canDrag=false" title="드래그하여 순서 변경">⠿</div>
+      <button class="chk${done?' on':''}" draggable="false" onclick="completePlan('${t}','${p.id}')" title="${done?'완료 취소':'Done으로 이동'}">✓</button>
+      <textarea class="bi${done?' struck':''}" data-id="${p.id}"
+             rows="1" draggable="false" placeholder="계획 입력..."
+             oninput="biResize(this)"
+             onblur="savePlanText('${t}','${p.id}',this.value)"
+             onkeydown="planKD(event,'${t}','${p.id}')">${esc(p.text)}</textarea>
+      <button class="del-btn" draggable="false" onclick="delPlan('${t}','${p.id}')" title="삭제">×</button>
+    </div>`;
+  });
+  return h;
+}
+
+/* ── Done blocks HTML (items only, no wrapper/add-btn) ── */
+function doneBlocksHTML(dones, time) {
+  const t = time;
+  let h = '';
+  (dones||[]).forEach(d => {
+    const fp = !!d.fromPlanId;
+    h += `<div class="done-block" data-id="${d.id}" draggable="true"
+      ondragstart="blockDS(event,'done','${t}','${d.id}')"
+      ondragover="blockDO(event,'done','${t}','${d.id}')"
+      ondragleave="blockDL(event)"
+      ondrop="blockDrop(event,'done','${t}','${d.id}')"
+      ondragend="blockDE(event)">
+      <div class="drag-handle" onmousedown="_canDrag=true" onmouseup="_canDrag=false" title="드래그하여 순서 변경">⠿</div>
+      <div class="di ${fp?'fp':'mn'}" title="${fp?'계획 완료':'직접 추가'}"></div>
+      <textarea class="bi" data-id="${d.id}"
+             rows="1" draggable="false" placeholder="완료 내용..."
+             oninput="biResize(this)"
+             onblur="saveDoneText('${t}','${d.id}',this.value)"
+             onkeydown="doneKD(event,'${t}','${d.id}')">${esc(d.text)}</textarea>
+      <button class="del-btn" draggable="false" onclick="delDone('${t}','${d.id}')" title="삭제">×</button>
+    </div>`;
+  });
+  return h;
+}
+
+/* ── Targeted slot re-render (updates block-list only, add-btn stays) ── */
+function rerenderSlot(time, focusPlanId, focusDoneId) {
+  const key  = dk(cur);
+  const data = load();
+  if (!data[key] || !data[key].slots[time]) return;
+  const slot = migrate(data[key].slots[time]);
+
+  const planListEl = document.getElementById(`planlist-${tid(time)}`);
+  const doneListEl = document.getElementById(`donelist-${tid(time)}`);
+  if (planListEl) planListEl.innerHTML = planBlocksHTML(slot.plans, time);
+  if (doneListEl) doneListEl.innerHTML = doneBlocksHTML(slot.dones, time);
+
+  setTimeout(()=>{
+    biResizeAll();
+    if (focusPlanId) planListEl?.querySelector(`.bi[data-id="${focusPlanId}"]`)?.focus();
+    if (focusDoneId) doneListEl?.querySelector(`.bi[data-id="${focusDoneId}"]`)?.focus();
+  }, 0);
+}
+
+/* ============================================================
+   BLOCK ACTIONS — Plan
+============================================================ */
+/* Toggle complete: marks plan done & copies text to done list (or undoes) */
+function completePlan(time, id) {
+  const key = dk(cur);
+  withSlot(key, time, slot => {
+    const p = slot.plans.find(x=>x.id===id);
+    if (!p) return;
+    if (!p.completed) {
+      p.completed = true;
+      if (!slot.dones.find(d=>d.fromPlanId===id))
+        slot.dones.push({ id:genId(), text:p.text, fromPlanId:id });
+    } else {
+      p.completed = false;
+      slot.dones = slot.dones.filter(d=>d.fromPlanId!==id);
+    }
+  });
+  rerenderSlot(time);
+}
+
+/* Add new plan item (optionally after a specific item) */
+function addPlan(time, afterId) {
+  const key   = dk(cur);
+  const newId = genId();
+  withSlot(key, time, slot => {
+    const item = { id:newId, text:'', completed:false };
+    if (afterId) {
+      const idx = slot.plans.findIndex(p=>p.id===afterId);
+      slot.plans.splice(idx+1, 0, item);
+    } else {
+      slot.plans.push(item);
+    }
+  });
+  rerenderSlot(time, newId, null);
+}
+
+/* Delete a plan item */
+function delPlan(time, id) {
+  const key = dk(cur);
+  let prevIdx = -1;
+  withSlot(key, time, slot => {
+    prevIdx = slot.plans.findIndex(p=>p.id===id);
+    if (prevIdx>-1) slot.plans.splice(prevIdx,1);
+  });
+  rerenderSlot(time);
+  if (prevIdx>0) {
+    setTimeout(()=>{
+      const el = document.getElementById(`planlist-${tid(time)}`);
+      const inputs = el?.querySelectorAll('.bi') || [];
+      inputs[Math.min(prevIdx-1, inputs.length-1)]?.focus();
+    }, 0);
+  }
+}
+
+/* Save plan text (called on blur) */
+function savePlanText(time, id, val) {
+  const key = dk(cur);
+  withSlot(key, time, slot => {
+    const p = slot.plans.find(x=>x.id===id);
+    if (p) p.text = val;
+  });
+}
+
+/* Auto-resize textarea to fit content.
+   Set to 0 first (not 'auto') so the browser doesn't fall back to the
+   default 2-row intrinsic height before scrollHeight is measured. */
+function biResize(ta) {
+  ta.style.height = '0';
+  ta.style.height = ta.scrollHeight + 'px';
+}
+function biResizeAll() {
+  document.querySelectorAll('textarea.bi').forEach(biResize);
+}
+
+/* Keyboard: Enter = new item below (Shift+Enter = newline), Backspace on empty = delete */
+function planKD(e, time, id) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    savePlanText(time, id, e.target.value);
+    addPlan(time, id);
+  } else if (e.key === 'Backspace' && e.target.value === '') {
+    e.preventDefault();
+    const list   = e.target.closest('.block-list');
+    const inputs = list ? [...list.querySelectorAll('.bi')] : [];
+    const idx    = inputs.indexOf(e.target);
+    delPlan(time, id);
+    if (idx > 0) setTimeout(()=>{
+      document.getElementById(`planlist-${tid(time)}`)?.querySelectorAll('.bi')[idx-1]?.focus();
+    }, 0);
+  } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    const list   = e.target.closest('.block-list');
+    const inputs = list ? [...list.querySelectorAll('.bi')] : [];
+    const idx    = inputs.indexOf(e.target);
+    if (e.key === 'ArrowUp'   && idx > 0)               { e.preventDefault(); inputs[idx - 1].focus(); }
+    if (e.key === 'ArrowDown' && idx < inputs.length-1) { e.preventDefault(); inputs[idx + 1].focus(); }
+  }
+}
+
+/* ============================================================
+   BLOCK ACTIONS — Done
+============================================================ */
+function addDone(time, afterId) {
+  const key   = dk(cur);
+  const newId = genId();
+  withSlot(key, time, slot => {
+    const item = { id:newId, text:'', fromPlanId:null };
+    if (afterId) {
+      const idx = slot.dones.findIndex(d=>d.id===afterId);
+      slot.dones.splice(idx+1, 0, item);
+    } else {
+      slot.dones.push(item);
+    }
+  });
+  rerenderSlot(time, null, newId);
+}
+
+function delDone(time, id) {
+  const key = dk(cur);
+  let prevIdx = -1;
+  withSlot(key, time, slot => {
+    prevIdx = slot.dones.findIndex(d=>d.id===id);
+    if (prevIdx>-1) slot.dones.splice(prevIdx,1);
+  });
+  rerenderSlot(time);
+  if (prevIdx>0) setTimeout(()=>{
+    document.getElementById(`donelist-${tid(time)}`)?.querySelectorAll('.bi')[prevIdx-1]?.focus();
+  }, 0);
+}
+
+function saveDoneText(time, id, val) {
+  const key = dk(cur);
+  withSlot(key, time, slot => {
+    const d = slot.dones.find(x=>x.id===id);
+    if (d) d.text = val;
+  });
+}
+
+function doneKD(e, time, id) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    saveDoneText(time, id, e.target.value);
+    addDone(time, id);
+  } else if (e.key === 'Backspace' && e.target.value === '') {
+    e.preventDefault();
+    const list   = e.target.closest('.block-list');
+    const inputs = list ? [...list.querySelectorAll('.bi')] : [];
+    const idx    = inputs.indexOf(e.target);
+    delDone(time, id);
+    if (idx>0) setTimeout(()=>{
+      document.getElementById(`donelist-${tid(time)}`)?.querySelectorAll('.bi')[idx-1]?.focus();
+    }, 0);
+  } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    const list   = e.target.closest('.block-list');
+    const inputs = list ? [...list.querySelectorAll('.bi')] : [];
+    const idx    = inputs.indexOf(e.target);
+    if (e.key === 'ArrowUp'   && idx > 0)               { e.preventDefault(); inputs[idx - 1].focus(); }
+    if (e.key === 'ArrowDown' && idx < inputs.length-1) { e.preventDefault(); inputs[idx + 1].focus(); }
+  }
+}
+
+/* ============================================================
+   DRAG & DROP — block reorder within the same time slot / type
+============================================================ */
+let _drag = {}, _canDrag = false;
+
+/* dragstart fires on the .plan-block (the draggable element), so e.target
+   is always the block itself — we can't check e.target.closest('.drag-handle').
+   Instead we set a flag on mousedown of the handle and check it here. */
+function blockDS(e, type, time, id) {
+  if (!_canDrag) { e.preventDefault(); return; }
+  _canDrag = false;
+  _drag = { type, time, id, targetId: null, after: false };
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', id);   // Firefox requires setData
+  /* delay opacity so the ghost image captures the normal appearance */
+  setTimeout(() => document.querySelector(`[data-id="${id}"]`)?.classList.add('dragging'), 0);
+}
+
+/* dragover: accept same-type reorder (any time slot) OR memo→plan copy */
+function blockDO(e, type, time, id) {
+  const isMemoToPlan = _drag.type === 'memo' && type === 'plan';
+  if (!isMemoToPlan && (_drag.type !== type || _drag.id === id)) return;
+  e.preventDefault();
+  e.stopPropagation();
+  e.dataTransfer.dropEffect = 'move';
+  /* clear previous indicators */
+  document.querySelectorAll('.drag-before,.drag-after')
+    .forEach(b => b.classList.remove('drag-before','drag-after'));
+  const block = e.currentTarget;
+  const after  = e.clientY > block.getBoundingClientRect().top + block.offsetHeight / 2;
+  block.classList.add(after ? 'drag-after' : 'drag-before');
+  _drag.targetId = id;
+  _drag.after    = after;
+}
+
+/* dragleave: remove indicator if pointer leaves the block (not just a child) */
+function blockDL(e) {
+  if (!e.currentTarget.contains(e.relatedTarget))
+    e.currentTarget.classList.remove('drag-before','drag-after');
+}
+
+/* dragend: always clean up regardless of drop success */
+function blockDE(e) {
+  document.querySelectorAll('.dragging,.drag-before,.drag-after,.plan-drop-target')
+    .forEach(b => b.classList.remove('dragging','drag-before','drag-after','plan-drop-target'));
+  _drag = {};
+  _canDrag = false;
+}
+
+/* drop: memo→plan copy OR same-type reorder (same or cross slot) */
+function blockDrop(e, type, time, targetId) {
+  e.preventDefault();
+  e.stopPropagation();
+  document.querySelectorAll('.dragging,.drag-before,.drag-after,.plan-drop-target')
+    .forEach(b => b.classList.remove('dragging','drag-before','drag-after','plan-drop-target'));
+
+  /* ── memo dragged onto an existing plan block ── */
+  if (_drag.type === 'memo') {
+    const { text, after } = _drag;
+    _drag = {};
+    if (!text?.trim()) return;
+    const newId = genId();
+    withSlot(dk(cur), time, slot => {
+      const item = { id: newId, text, completed: false };
+      const ti   = slot.plans.findIndex(x => x.id === targetId);
+      if (ti === -1) slot.plans.push(item);
+      else slot.plans.splice(after ? ti + 1 : ti, 0, item);
+    });
+    rerenderSlot(time, newId);
+    return;
+  }
+
+  const { id: srcId, time: srcTime, after } = _drag;
+  _drag = {};
+  if (!srcId || srcId === targetId) return;
+
+  const key = dk(cur);
+
+  if (srcTime === time) {
+    /* ── same slot reorder ── */
+    withSlot(key, time, slot => {
+      const arr = type === 'plan' ? slot.plans : slot.dones;
+      const fi  = arr.findIndex(x => x.id === srcId);
+      if (fi === -1) return;
+      const [item] = arr.splice(fi, 1);
+      const ti = arr.findIndex(x => x.id === targetId);
+      if (ti === -1) arr.push(item);
+      else arr.splice(after ? ti + 1 : ti, 0, item);
+    });
+    rerenderSlot(time);
+  } else {
+    /* ── cross-slot move ── */
+    let movedItem = null;
+    withSlot(key, srcTime, slot => {
+      const arr = type === 'plan' ? slot.plans : slot.dones;
+      const fi  = arr.findIndex(x => x.id === srcId);
+      if (fi > -1) [movedItem] = arr.splice(fi, 1);
+    });
+    if (!movedItem) return;
+    withSlot(key, time, slot => {
+      const arr = type === 'plan' ? slot.plans : slot.dones;
+      const ti  = arr.findIndex(x => x.id === targetId);
+      if (ti === -1) arr.push(movedItem);
+      else arr.splice(after ? ti + 1 : ti, 0, movedItem);
+    });
+    rerenderSlot(srcTime);
+    rerenderSlot(time);
+  }
+}
+
+/* ── Drag Today memo items into a Plan block-list ── */
+
+/* dragstart for yday (Today) items — no _canDrag needed (no textarea conflict) */
+function memoDS(e, id, text) {
+  _drag = { type: 'memo', id, text, targetId: null, after: false };
+  e.dataTransfer.effectAllowed = 'copy';
+  e.dataTransfer.setData('text/plain', text);
+  setTimeout(() => document.querySelector(`.yday-item[data-id="${id}"]`)?.classList.add('dragging'), 0);
+}
+
+/* dragover on the plan block-list container (fires when hovering empty space / gap) */
+function planListDO(e, time) {
+  const isMemo      = _drag.type === 'memo';
+  const isCrossSlot = _drag.type === 'plan' && _drag.time !== time;
+  if (!isMemo && !isCrossSlot) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = isMemo ? 'copy' : 'move';
+  e.currentTarget.classList.add('plan-drop-target');
+}
+
+/* dragleave: remove highlight only when truly leaving the list (not entering a child) */
+function planListDL(e) {
+  if (!e.currentTarget.contains(e.relatedTarget))
+    e.currentTarget.classList.remove('plan-drop-target');
+}
+
+/* drop on the plan block-list itself (empty list or gap between blocks) */
+function planListDrop(e, time) {
+  e.preventDefault();
+  e.currentTarget.classList.remove('plan-drop-target');
+  document.querySelectorAll('.dragging').forEach(b => b.classList.remove('dragging'));
+
+  /* ── memo → plan copy ── */
+  if (_drag.type === 'memo') {
+    const text = _drag.text;
+    _drag = {};
+    if (!text?.trim()) return;
+    const newId = genId();
+    withSlot(dk(cur), time, slot => {
+      slot.plans.push({ id: newId, text, completed: false });
+    });
+    rerenderSlot(time, newId);
+    return;
+  }
+
+  /* ── cross-slot plan block drop onto empty/gap area ── */
+  if (_drag.type === 'plan' && _drag.time !== time) {
+    const { id: srcId, time: srcTime } = _drag;
+    _drag = {};
+    let movedItem = null;
+    withSlot(dk(cur), srcTime, slot => {
+      const fi = slot.plans.findIndex(x => x.id === srcId);
+      if (fi > -1) [movedItem] = slot.plans.splice(fi, 1);
+    });
+    if (!movedItem) return;
+    withSlot(dk(cur), time, slot => {
+      slot.plans.push(movedItem);
+    });
+    rerenderSlot(srcTime);
+    rerenderSlot(time, movedItem.id);
+    return;
+  }
+
+  _drag = {};
+}
+
+/* ============================================================
+   CATEGORY TOGGLE (per time slot)
+============================================================ */
+function setCat(time, cat) {
+  const key = dk(cur);
+  let newCat = '';
+  withSlot(key, time, slot => {
+    newCat   = slot.cat===cat ? '' : cat;
+    slot.cat = newCat;
+  });
+  // Update row appearance without full re-render
+  const row = document.querySelector(`.tbl-row[data-time="${time}"]`);
+  if (row) {
+    row.querySelectorAll('.cat-btn').forEach(b=>b.classList.remove('on'));
+    if (newCat) row.querySelector(`.cat-btn[data-c="${newCat}"]`)?.classList.add('on');
+    row.className = `tbl-row${newCat==='집중'?' cat-fc':newCat==='운영'?' cat-op':newCat==='낭비'?' cat-ws':''}`;
+    row.setAttribute('data-time', time);
+  }
+  const st = dayStats(key);
+  refreshStatsBar(st.fc, st.op, st.ws);
+}
+
+function refreshStatsBar(fc, op, ws) {
+  const tot=fc+op+ws||1;
+  const fp=pct(fc,tot), op2=pct(op,tot), wp=pct(ws,tot);
+  const cards = document.querySelectorAll('.stat-card');
+  [[fc,fp],[op,op2],[ws,wp]].forEach(([v,p],i)=>{
+    if(!cards[i]) return;
+    cards[i].querySelector('.stat-value').textContent = v+'h';
+    cards[i].querySelector('.stat-pct').textContent   = p+'%';
+  });
+  const segs = document.querySelectorAll('.dist-seg');
+  [fp,op2,wp].forEach((w,i)=>{ if(segs[i]) segs[i].style.width=w+'%'; });
+}
+
+/* ============================================================
+   WEEKLY VIEW
+============================================================ */
+function weekStart(date) {
+  const d=new Date(date), day=d.getDay();
+  d.setDate(d.getDate()+(day===0?-6:1-day)); d.setHours(0,0,0,0); return d;
+}
+
+function renderWeekly() {
+  const ws  = weekStart(cur);
+  const now = today0();
+  const days = Array.from({length:7},(_,i)=>{ const d=new Date(ws); d.setDate(d.getDate()+i); return d; });
+
+  const headCells = days.map(d=>{
+    const isT=d.getTime()===now.getTime();
+    return `<div class="week-head-cell ${isT?'is-today':''}">${DAYS_KO[d.getDay()]}<br>
+      <span style="font-size:13px;font-weight:600;color:${isT?'var(--focus)':'var(--text)'}">${d.getDate()}</span></div>`;
+  }).join('');
+
+  const dayCells = days.map(d=>{
+    const isT=d.getTime()===now.getTime();
+    const key=dk(d), st=dayStats(key), tot=st.fc+st.op+st.ws||1;
+    const hasD=st.tot>0, fp=pct(st.fc,tot), op2=pct(st.op,tot), wp=pct(st.ws,tot);
+    let inner=`<div class="mini-bar">
+      ${hasD?`<div class="mini-seg" style="width:${fp}%;background:var(--focus)"></div>
+              <div class="mini-seg" style="width:${op2}%;background:var(--ops)"></div>
+              <div class="mini-seg" style="width:${wp}%;background:var(--waste)"></div>`:''}
+    </div>`;
+    if(hasD) {
+      inner+=`<div class="week-stats">`;
+      if(st.fc) inner+=`<div class="week-stat"><div class="dot" style="background:var(--focus)"></div>집중 ${st.fc}h</div>`;
+      if(st.op) inner+=`<div class="week-stat"><div class="dot" style="background:var(--ops)"></div>운영 ${st.op}h</div>`;
+      if(st.ws) inner+=`<div class="week-stat"><div class="dot" style="background:var(--waste)"></div>낭비 ${st.ws}h</div>`;
+      inner+=`</div>`;
+    } else {
+      inner+=`<div class="empty-day">기록 없음</div>`;
+    }
+    return `<div class="week-day-cell ${isT?'is-today':''}" onclick="goDate('${key}')">${inner}</div>`;
+  }).join('');
+
+  const wtot=days.reduce((a,d)=>{ const s=dayStats(dk(d)); return {fc:a.fc+s.fc,op:a.op+s.op,ws:a.ws+s.ws}; },{fc:0,op:0,ws:0});
+  return `<div class="weekly-wrap">
+    <div class="week-grid">${headCells}${dayCells}</div>
+    ${statsBarHTML(wtot.fc,wtot.op,wtot.ws,'주간 ')}
+  </div>`;
+}
+
+/* ============================================================
+   MONTHLY VIEW
+============================================================ */
+function renderMonthly() {
+  const y=cur.getFullYear(), m=cur.getMonth(), now=today0();
+  const first=new Date(y,m,1), last=new Date(y,m+1,0);
+  let offset=first.getDay(); offset=offset===0?6:offset-1;
+  const cells=[];
+  const prevLast=new Date(y,m,0);
+  for(let i=offset-1;i>=0;i--) cells.push({d:new Date(y,m-1,prevLast.getDate()-i),other:true});
+  for(let d=1;d<=last.getDate();d++) cells.push({d:new Date(y,m,d),other:false});
+  const rem=(7-cells.length%7)%7;
+  for(let d=1;d<=rem;d++) cells.push({d:new Date(y,m+1,d),other:true});
+
+  const headCells=DAYS_ORDERED.map(n=>`<div class="month-head-cell">${n}</div>`).join('');
+  const dayCells=cells.map(({d,other})=>{
+    const isT=d.getTime()===now.getTime(), key=dk(d);
+    const st=dayStats(key), tot=st.fc+st.op+st.ws||1, hasD=st.tot>0;
+    const fp=pct(st.fc,tot), op2=pct(st.op,tot), wp=pct(st.ws,tot);
+    const numHtml=isT?`<div class="today-circle">${d.getDate()}</div>`:`<div class="month-day-num">${d.getDate()}</div>`;
+    const barHtml=hasD?`<div class="month-mini-bar">
+      <div class="mini-seg" style="width:${fp}%;background:var(--focus)"></div>
+      <div class="mini-seg" style="width:${op2}%;background:var(--ops)"></div>
+      <div class="mini-seg" style="width:${wp}%;background:var(--waste)"></div>
+    </div>
+    <div class="month-dots">
+      ${Array(Math.min(st.fc,6)).fill(`<div class="mdot" style="background:var(--focus)"></div>`).join('')}
+      ${Array(Math.min(st.op,6)).fill(`<div class="mdot" style="background:var(--ops)"></div>`).join('')}
+      ${Array(Math.min(st.ws,6)).fill(`<div class="mdot" style="background:var(--waste)"></div>`).join('')}
+    </div>`:'';
+    return `<div class="month-day-cell ${isT?'is-today':''} ${other?'other':''}" onclick="goDate('${key}')">${numHtml}${barHtml}</div>`;
+  }).join('');
+
+  let mt={fc:0,op:0,ws:0};
+  for(let d=1;d<=last.getDate();d++){ const s=dayStats(dk(new Date(y,m,d))); mt.fc+=s.fc; mt.op+=s.op; mt.ws+=s.ws; }
+  return `<div class="monthly-wrap">
+    <div class="month-grid">${headCells}${dayCells}</div>
+    ${statsBarHTML(mt.fc,mt.op,mt.ws,'월간 ')}
+  </div>`;
+}
+
+/* ============================================================
+   REPORT TAB
+============================================================ */
+let _reportSubView  = 'date';          // 'date' | 'cat'
+let _reportActiveCat = REPORT_CATS[0];
+let _reportOpenDates = {};             // { "2026-03-27": false } — 기본 펼침
+
+function _reportDates() {
+  const d = load();
+  return Object.keys(d)
+    .filter(k => d[k].report && d[k].report.length > 0)
+    .sort().reverse();
+}
+
+function renderReport() {
+  const dates = _reportDates();
+  const d     = load();
+
+  const subNav = `<div class="report-subnav">
+    <button class="report-subnav-btn ${_reportSubView==='date'?'active':''}"
+      onclick="_reportSubView='date';rerenderReportBody()">날짜별 보기</button>
+    <button class="report-subnav-btn ${_reportSubView==='cat'?'active':''}"
+      onclick="_reportSubView='cat';rerenderReportBody()">분류별 보기</button>
+  </div>`;
+
+  return `<div class="report-view">
+    ${subNav}
+    <div id="report-body">${reportBodyHTML(dates, d)}</div>
+  </div>`;
+}
+
+function rerenderReportBody() {
+  const el = document.getElementById('report-body');
+  if (!el) return;
+  const dates = _reportDates();
+  const d     = load();
+  el.innerHTML = reportBodyHTML(dates, d);
+
+  document.querySelectorAll('.report-subnav-btn').forEach(btn => {
+    const isDate = btn.textContent.trim() === '날짜별 보기';
+    btn.classList.toggle('active', isDate ? _reportSubView === 'date' : _reportSubView === 'cat');
+  });
+}
+
+function reportBodyHTML(dates, d) {
+  if (!dates.length) return '<div class="report-tab-empty">리포트가 없습니다.</div>';
+
+  if (_reportSubView === 'date') {
+    return dates.map(key => {
+      const open    = _reportOpenDates[key] !== false;
+      const entries = d[key].report || [];
+      const rows    = entries.map(r => {
+        const c = REPORT_COLORS[r.cat] || { bg:'#f3f4f6', color:'#374151' };
+        return `<div class="report-list-item" onclick="goToDate('${esc(key)}')">
+          <span class="report-tag" style="background:${c.bg};color:${c.color}">${esc(r.cat)}</span>
+          <span class="report-list-text">${esc(r.text)}</span>
+        </div>`;
+      }).join('');
+      return `<div class="report-accordion-item">
+        <div class="report-accordion-head" onclick="toggleReportDate('${esc(key)}')">
+          <span>${open ? '▾' : '▸'}</span>
+          <span>${esc(key)}</span>
+          <span style="color:var(--muted);font-size:11px;font-weight:400">${entries.length}개</span>
+        </div>
+        ${open ? `<div class="report-accordion-body">${rows}</div>` : ''}
+      </div>`;
+    }).join('');
+
+  } else {
+    const c = REPORT_COLORS[_reportActiveCat] || { bg:'#f3f4f6', color:'#374151' };
+    const catTabs = REPORT_CATS.map(cat => {
+      const cc     = REPORT_COLORS[cat] || { bg:'#f3f4f6', color:'#374151' };
+      const active = _reportActiveCat === cat;
+      return `<button class="report-cat-tab${active ? ' active' : ''}"
+        style="background:${cc.bg};color:${cc.color};${active ? 'border-color:transparent;box-shadow:0 0 0 2px '+cc.color+';font-weight:700' : 'opacity:0.6'}"
+        onclick="_reportActiveCat='${esc(cat)}';rerenderReportBody()">${esc(cat)}</button>`;
+    }).join('');
+
+    const items = dates.flatMap(key =>
+      (d[key].report || [])
+        .filter(r => r.cat === _reportActiveCat)
+        .map(r => ({ key, r }))
+    );
+    const list = items.length
+      ? items.map(({ key, r }) =>
+          `<div class="report-list-item" onclick="goToDate('${esc(key)}')">
+            <span class="report-list-date">${esc(key.slice(5))}</span>
+            <span class="report-list-text">${esc(r.text)}</span>
+          </div>`).join('')
+      : '<div class="report-tab-empty">해당 분류의 기록이 없습니다.</div>';
+
+    return `<div class="report-cat-tabs">${catTabs}</div>${list}`;
+  }
+}
+
+function toggleReportDate(key) {
+  _reportOpenDates[key] = (_reportOpenDates[key] !== false) ? false : true;
+  rerenderReportBody();
+}
+
+function goToDate(key) {
+  const [y, m, dd] = key.split('-').map(Number);
+  cur = new Date(y, m - 1, dd);
+  setView('daily');
+}
+
+/* ============================================================
+   SETTINGS PANEL
+============================================================ */
+function openSettingsPanel(menu = 'template') {
+  document.getElementById('settings-overlay').style.display = 'flex';
+  showSettingsMenu(menu);
+}
+function closeSettingsPanel() {
+  document.getElementById('settings-overlay').style.display = 'none';
+}
+function showSettingsMenu(menu) {
+  document.querySelectorAll('.settings-nav-item').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.menu === menu);
+  });
+  const titles = { template: '템플릿 편집', export: '내보내기/가져오기' };
+  document.getElementById('settings-content-title').textContent = titles[menu] || '';
+  const el = document.getElementById('settings-content');
+  el.innerHTML = menu === 'template' ? settingsTemplateHTML() : settingsExportHTML();
+  if (menu === 'template') {
+    el.querySelectorAll('.tpl-input').forEach(ta => { autoH(ta); ta.addEventListener('input', () => autoH(ta)); });
+  }
+}
+function settingsTemplateHTML() {
+  const tpl = loadTpl();
+  const rows = SLOTS.map(t => `
+    <div class="tpl-row">
+      <div class="tpl-time">${t}</div>
+      <textarea class="tpl-input" data-t="${t}" rows="1">${esc(tpl[t]||'')}</textarea>
+    </div>`).join('');
+  return `<p style="font-size:12px;color:var(--muted);margin-bottom:16px">줄바꿈으로 여러 항목을 입력하세요. "템플릿 적용" 버튼으로 해당 날짜에 블록으로 추가됩니다.</p>
+    ${rows}
+    <div style="display:flex;justify-content:flex-end;margin-top:16px">
+      <button class="btn btn-dark" onclick="saveSettingsTemplate()">저장</button>
+    </div>`;
+}
+function saveSettingsTemplate() {
+  const tpl = {};
+  document.querySelectorAll('#settings-content .tpl-input[data-t]').forEach(ta => { tpl[ta.dataset.t] = ta.value; });
+  saveTpl(tpl); toast('템플릿이 저장되었습니다.');
+}
+function settingsExportHTML() {
+  return `<div class="ei-section">
+      <div class="ei-section-title">내보내기</div>
+      <div class="ei-row"><button class="ei-btn primary" onclick="exportJSON()">JSON 전체 저장</button></div>
+      <div class="ei-row">
+        <button class="ei-btn" onclick="exportCSV('today')">CSV — 오늘</button>
+        <button class="ei-btn" onclick="exportCSV('all')">CSV — 전체</button>
+      </div>
+    </div>
+    <hr class="ei-divider">
+    <div class="ei-section">
+      <div class="ei-section-title">가져오기</div>
+      <div class="ei-merge-choice">
+        <label><input type="radio" name="ei-mode" value="merge" checked> 병합 <span style="color:var(--muted)">(기존+신규)</span></label>
+        <label><input type="radio" name="ei-mode" value="overwrite"> 덮어쓰기 <span style="color:var(--muted)">(전체 교체)</span></label>
+      </div>
+      <div class="ei-row" style="margin-top:10px">
+        <button class="ei-btn primary" onclick="document.getElementById('settings-ei-file').click()">📂 파일 선택 (.json / .csv)</button>
+      </div>
+      <input type="file" id="settings-ei-file" accept=".json,.csv" style="display:none" onchange="handleImportFile(this)">
+      <div class="ei-warning" id="ei-warn"></div>
+    </div>`;
+}
+
+/* ============================================================
+   TEMPLATE
+============================================================ */
+function openTplModal() {
+  const tpl=loadTpl();
+  const rows=SLOTS.map(t=>`
+    <div class="tpl-row">
+      <div class="tpl-time">${t}</div>
+      <textarea class="tpl-input" data-t="${t}" rows="1">${esc(tpl[t]||'')}</textarea>
+    </div>`).join('');
+  const el=document.createElement('div');
+  el.className='overlay';
+  el.innerHTML=`<div class="modal">
+    <div class="modal-head">
+      <div class="modal-title">📋 기본 Plan 템플릿</div>
+      <button class="btn" onclick="this.closest('.overlay').remove()">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:12px;color:var(--muted);margin-bottom:14px">줄바꿈으로 여러 항목을 입력하세요. "템플릿 적용" 버튼으로 해당 날짜에 블록으로 추가됩니다.</p>
+      ${rows}
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="this.closest('.overlay').remove()">취소</button>
+      <button class="btn btn-dark" onclick="saveTplModal(this)">저장</button>
+    </div>
+  </div>`;
+  document.body.appendChild(el);
+  el.querySelectorAll('textarea').forEach(ta=>{ autoH(ta); ta.addEventListener('input',()=>autoH(ta)); });
+  el.addEventListener('click',e=>{ if(e.target===el) el.remove(); });
+}
+function autoH(ta) { ta.style.height='auto'; ta.style.height=Math.max(36,ta.scrollHeight)+'px'; }
+
+function saveTplModal(btn) {
+  const overlay=btn.closest('.overlay'), tpl={};
+  overlay.querySelectorAll('textarea[data-t]').forEach(ta=>{ tpl[ta.dataset.t]=ta.value; });
+  saveTpl(tpl); overlay.remove(); toast('템플릿이 저장되었습니다.');
+}
+
+function applyTemplate() {
+  const tpl=loadTpl(), key=dk(cur);
+  SLOTS.forEach(t=>{
+    if(!tpl[t]) return;
+    const texts=tpl[t].split('\n').filter(l=>l.trim());
+    if(!texts.length) return;
+    withSlot(key,t,slot=>{
+      texts.forEach(txt=>{
+        txt=txt.trim();
+        if(!slot.plans.find(p=>p.text===txt))
+          slot.plans.push({id:genId(),text:txt,completed:false});
+      });
+    });
+  });
+  if(view==='daily') render();
+  toast('템플릿이 적용되었습니다.');
+}
+
+/* ============================================================
+   EXPORT / IMPORT
+============================================================ */
+function openExportImportModal() {
+  const overlay = document.createElement('div');
+  overlay.className = 'overlay';
+  overlay.id = 'ei-overlay';
+  overlay.style.zIndex = '600';
+  overlay.innerHTML = `<div class="ei-modal">
+    <h3>📦 내보내기 / 가져오기</h3>
+
+    <div class="ei-section">
+      <div class="ei-section-title">내보내기</div>
+      <div class="ei-row">
+        <button class="ei-btn primary" onclick="exportJSON()">JSON 전체 저장</button>
+      </div>
+      <div class="ei-row">
+        <button class="ei-btn" onclick="exportCSV('today')">CSV — 오늘</button>
+        <button class="ei-btn" onclick="exportCSV('all')">CSV — 전체</button>
+      </div>
+    </div>
+
+    <hr class="ei-divider">
+
+    <div class="ei-section">
+      <div class="ei-section-title">가져오기</div>
+      <div class="ei-merge-choice">
+        <label><input type="radio" name="ei-mode" value="merge" checked> 병합 <span style="color:var(--muted)">(기존+신규)</span></label>
+        <label><input type="radio" name="ei-mode" value="overwrite"> 덮어쓰기 <span style="color:var(--muted)">(전체 교체)</span></label>
+      </div>
+      <div class="ei-row" style="margin-top:10px">
+        <button class="ei-btn primary" onclick="document.getElementById('ei-file-input').click()">📂 파일 선택 (.json / .csv)</button>
+      </div>
+      <input type="file" id="ei-file-input" accept=".json,.csv" style="display:none"
+        onchange="handleImportFile(this)">
+      <div class="ei-warning" id="ei-warn"></div>
+    </div>
+
+    <div class="ei-row" style="margin-top:4px">
+      <button class="ei-btn" onclick="document.getElementById('ei-overlay').remove()">닫기</button>
+    </div>
+  </div>`;
+  document.body.appendChild(overlay);
+  overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+}
+
+/* ── JSON export ── */
+function exportJSON() {
+  const payload = { tt_data: load(), tt_tpl: loadTpl() };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const a = Object.assign(document.createElement('a'), {
+    href: URL.createObjectURL(blob),
+    download: `timetracker_${dk(cur)}.json`
+  });
+  a.click(); URL.revokeObjectURL(a.href);
+  toast('JSON 내보내기 완료!');
+}
+
+/* ── CSV export ── */
+function exportCSV(scope) {
+  const data = load();
+  let keys = [];
+  if (scope === 'today') {
+    keys = [dk(cur)];
+  } else {
+    keys = Object.keys(data).sort();
+  }
+  if (!keys.length) { toast('내보낼 데이터가 없습니다.'); return; }
+
+  let csv = 'Date,Time,Type,Text,Status,Category\n';
+  keys.forEach(key => {
+    if (!data[key]) return;
+    SLOTS.forEach(t => {
+      const raw = data[key].slots?.[t]; if (!raw) return;
+      const slot = migrate(raw), cat = slot.cat || '';
+      slot.plans.forEach(p => {
+        csv += `"${key}","${t}","plan","${(p.text||'').replace(/"/g,'""')}","${p.completed?'완료':'계획'}","${cat}"\n`;
+      });
+      slot.dones.forEach(d => {
+        csv += `"${key}","${t}","done","${(d.text||'').replace(/"/g,'""')}","${d.fromPlanId?'계획완료':'직접추가'}","${cat}"\n`;
+      });
+    });
+  });
+  const fname = scope === 'today' ? `timetracker_${dk(cur)}.csv` : `timetracker_all.csv`;
+  const a = Object.assign(document.createElement('a'), {
+    href: URL.createObjectURL(new Blob(['\uFEFF'+csv], { type: 'text/csv;charset=utf-8' })),
+    download: fname
+  });
+  a.click(); URL.revokeObjectURL(a.href);
+  toast(`CSV 내보내기 완료! (${keys.length}일)`);
+}
+
+/* ── Import dispatcher ── */
+function handleImportFile(input) {
+  const file = input.files[0]; if (!file) return;
+  const mode = document.querySelector('input[name="ei-mode"]:checked')?.value || 'merge';
+  const warn = document.getElementById('ei-warn');
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      if (file.name.endsWith('.json')) {
+        importJSON(e.target.result, mode, warn);
+      } else if (file.name.endsWith('.csv')) {
+        importCSV(e.target.result, mode, warn);
+      } else {
+        warn.textContent = '.json 또는 .csv 파일만 지원합니다.';
+      }
+    } catch(err) {
+      warn.textContent = '파일 파싱 오류: ' + err.message;
+    }
+  };
+  reader.readAsText(file, 'utf-8');
+  input.value = '';
+}
+
+/* ── JSON import ── */
+function importJSON(text, mode, warnEl) {
+  let parsed;
+  try { parsed = JSON.parse(text); } catch { throw new Error('유효한 JSON 파일이 아닙니다.'); }
+
+  // 형식 감지: { tt_data, tt_tpl } 또는 tt_data 자체
+  const incoming = parsed.tt_data || parsed;
+  if (typeof incoming !== 'object' || Array.isArray(incoming)) {
+    throw new Error('인식할 수 없는 데이터 형식입니다.');
+  }
+
+  if (mode === 'overwrite') {
+    save(incoming);
+    if (parsed.tt_tpl) saveTpl(parsed.tt_tpl);
+    toast('JSON 가져오기 완료! (덮어쓰기)');
+  } else {
+    // 병합: 날짜 키 단위 병합 (incoming이 우선)
+    const existing = load();
+    const merged = Object.assign({}, existing, incoming);
+    save(merged);
+    if (parsed.tt_tpl) saveTpl(Object.assign(loadTpl(), parsed.tt_tpl));
+    toast(`JSON 가져오기 완료! (${Object.keys(incoming).length}일 병합)`);
+  }
+  document.getElementById('ei-overlay')?.remove();
+  render();
+}
+
+/* ── CSV import ── */
+function importCSV(text, mode, warnEl) {
+  // BOM 제거
+  const clean = text.replace(/^\uFEFF/, '');
+  const lines = clean.split('\n').filter(l => l.trim());
+  if (!lines.length) throw new Error('파일이 비어있습니다.');
+
+  const header = lines[0].toLowerCase();
+  if (!header.includes('date') || !header.includes('time')) {
+    throw new Error('CSV 헤더 형식이 맞지 않습니다. (Date, Time 열 필요)');
+  }
+
+  const cols = lines[0].split(',').map(c => c.replace(/"/g,'').trim().toLowerCase());
+  const idx = { date:cols.indexOf('date'), time:cols.indexOf('time'),
+    type:cols.indexOf('type'), text:cols.indexOf('text'),
+    status:cols.indexOf('status'), cat:cols.indexOf('category') };
+
+  function parseRow(line) {
+    // 간단 CSV 파서 (따옴표 필드 지원)
+    const result = [];
+    let inQ = false, cur = '';
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') { inQ = !inQ; continue; }
+      if (ch === ',' && !inQ) { result.push(cur); cur = ''; continue; }
+      cur += ch;
+    }
+    result.push(cur);
+    return result;
+  }
+
+  const data = mode === 'overwrite' ? {} : load();
+
+  lines.slice(1).forEach(line => {
+    if (!line.trim()) return;
+    const row = parseRow(line);
+    const date = row[idx.date]?.trim();
+    const time = row[idx.time]?.trim();
+    const type = row[idx.type]?.trim();
+    const text = row[idx.text]?.trim() || '';
+    const status = row[idx.status]?.trim() || '';
+    const cat = idx.cat >= 0 ? (row[idx.cat]?.trim() || '') : '';
+    if (!date || !time || !type) return;
+
+    if (!data[date]) data[date] = { slots:{}, nextDayMemos:[], workTasks:[], personalTasks:[] };
+    if (!data[date].slots[time]) data[date].slots[time] = { plans:[], dones:[], cat };
+    if (cat) data[date].slots[time].cat = cat;
+
+    const slot = data[date].slots[time];
+    if (type === 'plan') {
+      // 중복 방지: 같은 텍스트가 없을 때만 추가
+      if (!slot.plans.find(p => p.text === text)) {
+        slot.plans.push({ id: genId(), text, completed: status === '완료' });
+      }
+    } else if (type === 'done') {
+      if (!slot.dones.find(d => d.text === text)) {
+        slot.dones.push({ id: genId(), text, fromPlanId: status === '계획완료' ? 'imported' : null });
+      }
+    }
+  });
+
+  save(data);
+  toast('CSV 가져오기 완료!');
+  document.getElementById('ei-overlay')?.remove();
+  render();
+}
+
+
+/* ============================================================
+   UTILS
+============================================================ */
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function toast(msg) {
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'),2400);
+}
+
+/* ============================================================
+   INIT
+============================================================ */
+/* ============================================================
+   TODAY TASKS PANEL
+============================================================ */
+let _taskCollapsed = false;
+
+/* helper: render one sub-panel's task list */
+function taskSubListHTML(tasks, cat, placeholder) {
+  return tasks.length
+    ? tasks.map(t => `
+        <div class="task-item" data-id="${t.id}" data-text="${esc(t.text||'')}"
+          draggable="true"
+          onmousedown="if(event.target.tagName!=='TEXTAREA'&&event.target.tagName!=='BUTTON')_canDrag=true"
+          ondragstart="taskDS(event,this.dataset.id,this.dataset.text)"
+          ondragend="blockDE(event)">
+          <div class="task-drag">⠿</div>
+          <button class="task-chk${t.completed?' on':''}" draggable="false"
+            onclick="toggleTask('${cat}','${t.id}')" title="완료 표시">✓</button>
+          <textarea class="bi${t.completed?' struck':''}" data-id="${t.id}"
+            rows="1" draggable="false" placeholder="${placeholder}"
+            oninput="biResize(this);syncTaskText(this)"
+            onblur="saveTaskText('${cat}','${t.id}',this.value)"
+            onkeydown="taskKD(event,'${cat}','${t.id}')">${esc(t.text||'')}</textarea>
+          <button class="del-btn" draggable="false"
+            onclick="delTask('${cat}','${t.id}')" title="삭제">×</button>
+        </div>`).join('')
+    : `<div class="memo-empty">${placeholder}</div>`;
+}
+
+function taskSubProgressHTML(arr) {
+  const total = arr.length;
+  const done  = arr.filter(t => t.completed).length;
+  if (!total) return '';
+  const pct  = Math.round(done / total * 100);
+  const full = done === total ? ' full' : '';
+  return `<span class="task-sub-count">${done}/${total}</span>
+          <div class="task-sub-progress">
+            <div class="task-sub-progress-fill${full}" style="width:${pct}%"></div>
+          </div>`;
+}
+
+function taskPanelHTML() {
+  const data    = load();
+  const day     = data[dk(cur)] || {};
+  const workT   = day.workTasks     || [];
+  const persT   = day.personalTasks || [];
+  const allT    = [...workT, ...persT];
+  const done    = allT.filter(t => t.completed).length;
+  const total   = allT.length;
+  const countHTML = total ? `<span class="task-count">${done}/${total}</span>` : '';
+
+  return `
+  <div class="task-panel${_taskCollapsed?' task-panel-collapsed':''}" id="task-panel">
+    <div class="task-panel-head" onclick="toggleTaskPanel()">
+      <span>✦</span>
+      <span class="task-panel-title">오늘 할 일</span>
+      ${countHTML}
+      <span class="task-toggle-btn">${_taskCollapsed?'▾':'▴'}</span>
+    </div>
+    <div class="task-body">
+      <div class="task-sub-panel">
+        <div class="task-sub-head">
+          <span>💼</span>
+          <span class="task-sub-label">업무</span>
+          ${taskSubProgressHTML(workT)}
+          <button class="memo-add-btn" onclick="addTask('work')" title="업무 추가">+</button>
+        </div>
+        <div class="task-list" id="task-list-work">
+          ${taskSubListHTML(workT, 'work', '업무 할 일을 입력하세요')}
+        </div>
+      </div>
+      <div class="task-sub-panel">
+        <div class="task-sub-head">
+          <span>🏠</span>
+          <span class="task-sub-label">개인</span>
+          ${taskSubProgressHTML(persT)}
+          <button class="memo-add-btn" onclick="addTask('personal')" title="개인 추가">+</button>
+        </div>
+        <div class="task-list" id="task-list-personal">
+          ${taskSubListHTML(persT, 'personal', '개인 할 일을 입력하세요')}
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function rerenderTaskPanel() {
+  const el = document.getElementById('task-panel');
+  if (!el) return;
+  el.outerHTML = taskPanelHTML();
+  setTimeout(() => {
+    document.querySelectorAll('#task-list-work .bi, #task-list-personal .bi').forEach(biResize);
+  }, 0);
+}
+
+/* ============================================================
+   REPORT SECTION
+============================================================ */
+function reportSectionHTML(key) {
+  const data   = load();
+  const report = data[key]?.report || [];
+
+  const catBtns = REPORT_CATS.map(cat => {
+    const c = REPORT_COLORS[cat];
+    return `<button class="report-add-btn"
+      style="background:${c.bg};color:${c.color}"
+      onclick="addReportEntry('${esc(key)}','${esc(cat)}')">${esc(cat)}</button>`;
+  }).join('');
+
+  const entries = report.map(r => {
+    const c = REPORT_COLORS[r.cat] || { bg:'#f3f4f6', color:'#374151' };
+    return `<div class="report-entry" draggable="true" data-id="${esc(r.id)}"
+        ondragstart="reportDS(event,'${esc(r.id)}','${esc(key)}')"
+        ondragover="reportDO(event)"
+        ondrop="reportDrop(event,'${esc(r.id)}','${esc(key)}')">
+      <span class="report-drag" onmousedown="_canDrag=true" onmouseup="_canDrag=false">⠿</span>
+      <span class="report-tag" style="background:${c.bg};color:${c.color}">${esc(r.cat)}</span>
+      <input class="report-input" type="text" value="${esc(r.text)}" placeholder="내용 입력..."
+        onblur="saveReportText('${esc(key)}','${esc(r.id)}',this.value)"
+        onkeydown="if(event.key==='Enter')this.blur()">
+      <button class="report-del" onclick="delReportEntry('${esc(key)}','${esc(r.id)}')">✕</button>
+    </div>`;
+  }).join('');
+
+  return `<div class="report-section" id="report-section">
+    <div class="report-section-head">📝 데일리 리포트</div>
+    <div class="report-cat-btns">${catBtns}</div>
+    <div class="report-entry-list" id="report-entry-list"
+      ondragover="reportDO(event)" ondrop="reportListDrop(event,'${esc(key)}')">
+      ${entries || '<div class="report-empty-msg">카테고리 버튼을 눌러 기록을 추가하세요</div>'}
+    </div>
+  </div>`;
+}
+
+function rerenderReportSection(key) {
+  const el = document.getElementById('report-section');
+  if (!el) return;
+  el.outerHTML = reportSectionHTML(key);
+}
+
+/* ── Report event handlers ── */
+function addReportEntry(key, cat) {
+  const id = genId();
+  withDayReport(key, arr => { arr.push({ id, cat, text: '' }); return arr; });
+  rerenderReportSection(key);
+  setTimeout(() => {
+    const input = document.querySelector(`.report-entry[data-id="${id}"] .report-input`);
+    if (input) input.focus();
+  }, 0);
+}
+
+function delReportEntry(key, id) {
+  withDayReport(key, arr => arr.filter(r => r.id !== id));
+  rerenderReportSection(key);
+}
+
+function saveReportText(key, id, text) {
+  withDayReport(key, arr => {
+    const r = arr.find(r => r.id === id);
+    if (r) r.text = text;
+    return arr;
+  });
+}
+
+/* drag */
+let _reportDragId = null;
+
+function reportDS(e, id, key) {
+  if (!_canDrag) { e.preventDefault(); return; }
+  _canDrag = false;
+  _reportDragId = id;
+  e.dataTransfer.effectAllowed = 'move';
+}
+
+function reportDO(e) {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+}
+
+function reportDrop(e, targetId, key) {
+  e.preventDefault();
+  e.stopPropagation();
+  if (!_reportDragId || _reportDragId === targetId) { _reportDragId = null; return; }
+  withDayReport(key, arr => {
+    const src = arr.find(r => r.id === _reportDragId);
+    const ti  = arr.findIndex(r => r.id === targetId);
+    if (!src || ti < 0) return arr;
+    const next = arr.filter(r => r.id !== _reportDragId);
+    next.splice(ti, 0, src);
+    return next;
+  });
+  _reportDragId = null;
+  rerenderReportSection(key);
+}
+
+function reportListDrop(e, key) {
+  e.preventDefault();
+  _reportDragId = null;
+}
+
+function toggleTaskPanel() {
+  _taskCollapsed = !_taskCollapsed;
+  rerenderTaskPanel();
+}
+
+/* sync data-text attribute on the parent div so drag picks up live text */
+function syncTaskText(ta) {
+  ta.closest('.task-item')?.setAttribute('data-text', ta.value);
+}
+
+function withDayTasks(fn) {
+  const key  = dk(cur);
+  const data = load();
+  if (!data[key]) data[key] = { slots:{} };
+  /* migrate old flat todayTasks → workTasks */
+  if (Array.isArray(data[key].todayTasks)) {
+    data[key].workTasks = data[key].todayTasks;
+    delete data[key].todayTasks;
+  }
+  if (!data[key].workTasks)     data[key].workTasks     = [];
+  if (!data[key].personalTasks) data[key].personalTasks = [];
+  fn(data[key]);
+  save(data);
+}
+
+function _catArr(day, cat) { return cat === 'work' ? day.workTasks : day.personalTasks; }
+
+function withDayReport(key, fn) {
+  const data = load();
+  if (!data[key])         data[key] = { slots:{} };
+  if (!data[key].report)  data[key].report = [];
+  data[key].report = fn(data[key].report);
+  save(data);
+}
+
+function addTask(cat, afterId) {
+  const newId = genId();
+  withDayTasks(day => {
+    const arr  = _catArr(day, cat);
+    const item = { id: newId, text: '', completed: false };
+    if (afterId) {
+      const idx = arr.findIndex(t => t.id === afterId);
+      arr.splice(idx + 1, 0, item);
+    } else {
+      arr.push(item);
+    }
+  });
+  rerenderTaskPanel();
+  setTimeout(() => document.querySelector(`#task-list-${cat} .bi[data-id="${newId}"]`)?.focus(), 10);
+}
+
+function delTask(cat, id) {
+  let prevIdx = -1;
+  withDayTasks(day => {
+    const arr = _catArr(day, cat);
+    prevIdx = arr.findIndex(t => t.id === id);
+    if (prevIdx > -1) arr.splice(prevIdx, 1);
+  });
+  rerenderTaskPanel();
+  if (prevIdx > 0) setTimeout(() => {
+    document.querySelectorAll(`#task-list-${cat} .bi`)[prevIdx - 1]?.focus();
+  }, 0);
+}
+
+function toggleTask(cat, id) {
+  withDayTasks(day => {
+    const t = _catArr(day, cat).find(x => x.id === id);
+    if (t) t.completed = !t.completed;
+  });
+  rerenderTaskPanel();
+}
+
+function saveTaskText(cat, id, val) {
+  withDayTasks(day => {
+    const t = _catArr(day, cat).find(x => x.id === id);
+    if (t) t.text = val;
+  });
+}
+
+function taskKD(e, cat, id) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    saveTaskText(cat, id, e.target.value);
+    addTask(cat, id);
+  } else if (e.key === 'Backspace' && e.target.value === '') {
+    e.preventDefault();
+    const inputs = [...document.querySelectorAll(`#task-list-${cat} .bi`)];
+    const idx    = inputs.indexOf(e.target);
+    delTask(cat, id);
+    if (idx > 0) setTimeout(() =>
+      document.querySelectorAll(`#task-list-${cat} .bi`)[idx - 1]?.focus(), 0);
+  } else if (e.key === 'ArrowUp') {
+    const inputs = [...document.querySelectorAll(`#task-list-${cat} .bi`)];
+    const idx    = inputs.indexOf(e.target);
+    if (idx > 0) { e.preventDefault(); inputs[idx - 1].focus(); }
+  } else if (e.key === 'ArrowDown') {
+    const inputs = [...document.querySelectorAll(`#task-list-${cat} .bi`)];
+    const idx    = inputs.indexOf(e.target);
+    if (idx < inputs.length - 1) { e.preventDefault(); inputs[idx + 1].focus(); }
+  }
+}
+
+/* dragstart for task items – reuses memo drop logic (copy text to plan) */
+function taskDS(e, id, text) {
+  if (!_canDrag) { e.preventDefault(); return; }
+  _canDrag = false;
+  _drag = { type: 'memo', id, text, targetId: null, after: false };
+  e.dataTransfer.effectAllowed = 'copy';
+  e.dataTransfer.setData('text/plain', text);
+  setTimeout(() => document.querySelector(`.task-item[data-id="${id}"]`)?.classList.add('dragging'), 0);
+}
+
+/* ============================================================
+   MEMO BAR — next-day notes
+   • 어제의 메모: reads previous day's nextDayMemos (read-only reference)
+   • 내일을 위한 메모: editable blocks stored in cur day's nextDayMemos
+============================================================ */
+function memoBarHTML() {
+  const yday = new Date(cur); yday.setDate(yday.getDate() - 1);
+  const tmrw = new Date(cur); tmrw.setDate(tmrw.getDate() + 1);
+  const data = load();
+  const ydayMemos = data[dk(yday)]?.nextDayMemos || [];
+  const tmrwMemos = data[dk(cur)]?.nextDayMemos  || [];
+  const fmt = d => `${d.getMonth()+1}/${d.getDate()}(${DAYS_KO[d.getDay()]})`;
+
+  /* Yesterday memos – read only */
+  const ydayHTML = ydayMemos.length
+    ? ydayMemos.map(m => `
+        <div class="yday-item" data-id="${m.id}" data-text="${esc(m.text||'')}"
+          draggable="true"
+          ondragstart="memoDS(event,this.dataset.id,this.dataset.text)"
+          ondragend="blockDE(event)"
+          title="Plan으로 드래그">
+          <div class="yday-drag">⠿</div>
+          <div class="yday-dot"></div>
+          <div class="yday-text">${esc(m.text||'')}</div>
+        </div>`).join('')
+    : `<div class="memo-empty">어제 작성한 메모가 없습니다</div>`;
+
+  /* Tomorrow memos – editable */
+  const tmrwHTML = tmrwMemos.length
+    ? tmrwMemos.map(m => `
+        <div class="tmrw-item" data-id="${m.id}">
+          <div class="tmrw-dot"></div>
+          <textarea class="bi" data-id="${m.id}" rows="1" placeholder="내일 할 일..."
+            oninput="biResize(this)"
+            onblur="saveNextMemo('${m.id}',this.value)"
+            onkeydown="nextMemoKD(event,'${m.id}')">${esc(m.text||'')}</textarea>
+          <button class="del-btn" onclick="delNextMemo('${m.id}')" title="삭제">×</button>
+        </div>`).join('')
+    : `<div class="memo-empty">+ 버튼으로 내일 할 일을 메모하세요</div>`;
+
+  return `
+  <div class="memo-bar" id="memo-bar">
+    <div class="memo-panel">
+      <div class="memo-panel-head">
+        <span>📌</span>
+        <span class="memo-panel-title">Today</span>
+        <span class="memo-panel-date">${fmt(yday)} 작성</span>
+      </div>
+      <div class="memo-block-list" id="yday-memos">${ydayHTML}</div>
+    </div>
+    <div class="memo-panel tmrw">
+      <div class="memo-panel-head">
+        <span>📝</span>
+        <span class="memo-panel-title">Tomorrow</span>
+        <span class="memo-panel-date">→ ${fmt(tmrw)}</span>
+        <button class="memo-add-btn" onclick="addNextMemo()" title="메모 추가">+</button>
+      </div>
+      <div class="memo-block-list" id="tmrw-memos">${tmrwHTML}</div>
+    </div>
+  </div>`;
+}
+
+/* withDay: load→mutate→save at day level (not slot level) */
+function withDay(key, fn) {
+  const data = load();
+  if (!data[key])              data[key] = { slots:{} };
+  if (!data[key].nextDayMemos) data[key].nextDayMemos = [];
+  fn(data[key]);
+  save(data);
+}
+
+function rerenderMemoBar() {
+  const el = document.getElementById('memo-bar');
+  if (!el) return;
+  el.outerHTML = memoBarHTML();
+  setTimeout(() => document.querySelectorAll('#tmrw-memos .bi').forEach(biResize), 0);
+}
+
+function addNextMemo(afterId) {
+  const newId = genId();
+  withDay(dk(cur), day => {
+    const item = { id: newId, text: '' };
+    if (afterId) {
+      const idx = day.nextDayMemos.findIndex(m => m.id === afterId);
+      day.nextDayMemos.splice(idx + 1, 0, item);
+    } else {
+      day.nextDayMemos.push(item);
+    }
+  });
+  rerenderMemoBar();
+  setTimeout(() => document.querySelector(`#tmrw-memos .bi[data-id="${newId}"]`)?.focus(), 10);
+}
+
+function delNextMemo(id) {
+  let prevIdx = -1;
+  withDay(dk(cur), day => {
+    prevIdx = day.nextDayMemos.findIndex(m => m.id === id);
+    if (prevIdx > -1) day.nextDayMemos.splice(prevIdx, 1);
+  });
+  rerenderMemoBar();
+  if (prevIdx > 0) setTimeout(() => {
+    document.querySelectorAll('#tmrw-memos .bi')[prevIdx - 1]?.focus();
+  }, 0);
+}
+
+function saveNextMemo(id, val) {
+  withDay(dk(cur), day => {
+    const m = day.nextDayMemos.find(x => x.id === id);
+    if (m) m.text = val;
+  });
+}
+
+function nextMemoKD(e, id) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    saveNextMemo(id, e.target.value);
+    addNextMemo(id);   /* insert new item directly below */
+  } else if (e.key === 'Backspace' && e.target.value === '') {
+    e.preventDefault();
+    const inputs = [...document.querySelectorAll('#tmrw-memos .bi')];
+    const idx    = inputs.indexOf(e.target);
+    delNextMemo(id);
+    if (idx > 0) setTimeout(() =>
+      document.querySelectorAll('#tmrw-memos .bi')[idx - 1]?.focus(), 0);
+  }
+}
+
+/* Safety reset: if user mousedowns the handle but doesn't drag, clear flag */
+document.addEventListener('mouseup', () => { _canDrag = false; });
+render();
+
+/* ============================================================
+   SHARE / EXPORT POPUP
+============================================================ */
+let _sharePlanVisible = true;
+
+function openShareModal() {
+  if (view !== 'daily') { toast('일간 뷰에서만 공유하기를 사용할 수 있습니다.'); return; }
+  const key  = dk(cur);
+  const data = load();
+  if (!data[key]) { toast('데이터가 없습니다.'); return; }
+  SLOTS.forEach(t => {
+    if (data[key].slots?.[t]) data[key].slots[t] = migrate(data[key].slots[t]);
+  });
+
+  const overlay = document.createElement('div');
+  overlay.className = 'overlay';
+  overlay.id = 'share-overlay';
+  overlay.style.zIndex = '600';
+  overlay.innerHTML = buildShareModalHTML(key, data[key]);
+  document.body.appendChild(overlay);
+  overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+  _initFolderBtn();
+}
+
+const SHARE_SLOTS = ['09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00'];
+
+function buildShareModalHTML(key, dayData) {
+  const dObj   = new Date(key + 'T00:00:00');
+  const dateStr = `${dObj.getFullYear()}.${pad(dObj.getMonth()+1)}.${pad(dObj.getDate())} (${DAYS_KO[dObj.getDay()]})`;
+
+  const report = dayData.report || [];
+  const shareReportHTML = report.length ? `
+    <div class="share-report" id="share-report-section">
+      <div class="share-report-title">DAILY REPORT</div>
+      ${report.map(r => {
+        const c = REPORT_COLORS[r.cat] || { bg:'#f3f4f6', color:'#374151' };
+        return `<div class="share-report-row" data-id="${esc(r.id)}">
+          <span class="share-report-badge" style="background:${c.bg};color:${c.color}">${esc(r.cat)}</span>
+          <span class="share-report-text" contenteditable="plaintext-only">${esc(r.text)}</span>
+          <button class="share-report-del" onclick="softDeleteShareReport(this)" title="숨기기">✕</button>
+        </div>`;
+      }).join('')}
+    </div>` : '';
+
+  let rows = '';
+  SHARE_SLOTS.forEach(time => {
+    const slot  = dayData.slots?.[time];
+    const plans = slot ? migrate(slot).plans : [];
+    const dones = slot ? migrate(slot).dones : [];
+
+    const planHTML = plans.length
+      ? plans.map(p => `<div class="share-item">
+          <span class="share-item-dot ${p.completed ? 'share-dot-plan-done' : 'share-dot-plan'}"></span>
+          <span class="${p.completed ? 'share-item-struck' : ''}">${esc(p.text)}</span>
+        </div>`).join('')
+      : `<span class="share-empty">-</span>`;
+
+    const doneHTML = dones.length
+      ? dones.map(d => `<div class="share-item">
+          <span class="share-item-dot share-dot-done"></span>
+          <span class="share-done-text" contenteditable="plaintext-only" data-placeholder="내용 입력...">${esc(d.text)}</span>
+        </div>`).join('')
+      : `<span class="share-empty">-</span>`;
+
+    rows += `<div class="share-row${time === LUNCH ? ' share-lunch' : ''}">
+      <div class="share-cell-time">${time}</div>
+      <div class="share-cell-plan" data-share-plan>${planHTML}</div>
+      <div class="share-cell-done">${doneHTML}</div>
+    </div>`;
+  });
+
+  const planBtnLabel = _sharePlanVisible ? '👁 Plan 숨기기' : '📋 Plan 보기';
+  const tableClass   = _sharePlanVisible ? '' : ' hide-plan';
+
+  return `<div class="share-modal">
+    <div class="share-toolbar">
+      <span class="share-toolbar-title">📤 공유용 보기</span>
+      <div class="share-toolbar-actions">
+        <button class="share-toggle-plan-btn${_sharePlanVisible ? ' active' : ''}"
+          id="share-plan-btn" onclick="toggleSharePlan()">${planBtnLabel}</button>
+        ${'showDirectoryPicker' in window ? `<button class="share-folder-btn" id="share-folder-btn" onclick="pickImageFolder()">📁 폴더 설정</button>` : ''}
+        <button class="share-icon-btn" onclick="saveShareImage()" title="이미지로 저장">📷</button>
+        <button class="share-icon-btn" onclick="copyShareImage()" title="이미지 복사">📋</button>
+        <button class="share-icon-btn close" onclick="document.getElementById('share-overlay').remove()" title="닫기">✕</button>
+      </div>
+    </div>
+    <div class="share-content" id="share-content">
+      <div class="share-header">
+        <div class="share-date">${dateStr}</div>
+      </div>
+      <div class="share-table${tableClass}" id="share-table">
+        <div class="share-table-head">
+          <div>시간</div>
+          <div data-share-plan>Plan</div>
+          <div>Done</div>
+        </div>
+        ${rows}
+      </div>
+      ${shareReportHTML}
+    </div>
+  </div>`;
+}
+
+function toggleSharePlan() {
+  _sharePlanVisible = !_sharePlanVisible;
+  const tbl = document.getElementById('share-table');
+  const btn = document.getElementById('share-plan-btn');
+  if (!tbl || !btn) return;
+  tbl.classList.toggle('hide-plan', !_sharePlanVisible);
+  btn.textContent = _sharePlanVisible ? '👁 Plan 숨기기' : '📋 Plan 보기';
+  btn.classList.toggle('active', _sharePlanVisible);
+}
+
+function softDeleteShareReport(btn) {
+  const row = btn.closest('.share-report-row');
+  if (!row) return;
+  const deleted = row.classList.toggle('soft-deleted');
+  btn.textContent = deleted ? '↩' : '✕';
+  btn.title       = deleted ? '복구' : '숨기기';
+}
+
+// ── 이미지 저장 폴더 설정 (File System Access API + IndexedDB) ──
+function _openFsDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('tt_fs', 1);
+    req.onupgradeneeded = e => e.target.result.createObjectStore('handles');
+    req.onsuccess = e => resolve(e.target.result);
+    req.onerror   = e => reject(e.target.error);
+  });
+}
+
+async function _saveDirHandle(handle) {
+  const db = await _openFsDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('handles', 'readwrite');
+    tx.objectStore('handles').put(handle, 'imgDir');
+    tx.oncomplete = resolve;
+    tx.onerror    = e => reject(e.target.error);
+  });
+}
+
+async function _loadDirHandle() {
+  const db = await _openFsDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('handles', 'readonly');
+    const req = tx.objectStore('handles').get('imgDir');
+    req.onsuccess = e => resolve(e.target.result || null);
+    req.onerror   = e => reject(e.target.error);
+  });
+}
+
+async function _clearDirHandle() {
+  const db = await _openFsDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('handles', 'readwrite');
+    tx.objectStore('handles').delete('imgDir');
+    tx.oncomplete = resolve;
+    tx.onerror    = e => reject(e.target.error);
+  });
+}
+
+async function _verifyDirPermission(handle) {
+  const opts = { mode: 'readwrite' };
+  if ((await handle.queryPermission(opts)) === 'granted') return true;
+  return (await handle.requestPermission(opts)) === 'granted';
+}
+
+async function pickImageFolder() {
+  if (!('showDirectoryPicker' in window)) return;
+  try {
+    const handle = await window.showDirectoryPicker({ mode: 'readwrite' });
+    await _saveDirHandle(handle);
+    _updateFolderBtn(handle.name);
+    toast(`저장 폴더 설정: ${handle.name}`);
+  } catch (e) {
+    if (e.name !== 'AbortError') toast('폴더 선택에 실패했습니다.');
+  }
+}
+
+async function clearImageFolder() {
+  await _clearDirHandle();
+  _updateFolderBtn(null);
+  toast('폴더 설정이 해제되었습니다.');
+}
+
+function _updateFolderBtn(folderName) {
+  const btn = document.getElementById('share-folder-btn');
+  if (!btn) return;
+  if (folderName) {
+    btn.className = 'share-folder-btn has-folder';
+    btn.innerHTML = `📁 <span class="share-folder-name" title="${folderName}">${folderName}</span><span class="share-folder-clear" onclick="event.stopPropagation();clearImageFolder()">✕</span>`;
+  } else {
+    btn.className = 'share-folder-btn';
+    btn.innerHTML = '📁 폴더 설정';
+  }
+}
+
+async function _initFolderBtn() {
+  if (!('showDirectoryPicker' in window)) return;
+  try {
+    const handle = await _loadDirHandle();
+    if (handle) _updateFolderBtn(handle.name);
+  } catch (_) {}
+}
+
+function _captureShareContent() {
+  const content = document.getElementById('share-content');
+  if (!content) return Promise.reject('no content');
+
+  // 모달 높이 제한 임시 해제 (잘림 방지)
+  const modal = content.closest('.share-modal');
+  const saved = modal ? {
+    maxHeight: modal.style.maxHeight,
+    overflow:  modal.style.overflow
+  } : null;
+  const savedContent = {
+    overflowY: content.style.overflowY,
+    flex:      content.style.flex,
+    height:    content.style.height
+  };
+  if (modal) { modal.style.maxHeight = 'none'; modal.style.overflow = 'visible'; }
+  content.style.overflowY = 'visible';
+  content.style.flex      = 'none';
+  content.style.height    = 'auto';
+
+  const restore = () => {
+    if (modal && saved) { modal.style.maxHeight = saved.maxHeight; modal.style.overflow = saved.overflow; }
+    content.style.overflowY = savedContent.overflowY;
+    content.style.flex      = savedContent.flex;
+    content.style.height    = savedContent.height;
+  };
+
+  // 소프트딜리트 항목 캡처에서 제외
+  const hidden = [...content.querySelectorAll('.share-report-row.soft-deleted')];
+  hidden.forEach(el => { el.style.display = 'none'; });
+
+  return html2canvas(content, {
+    backgroundColor: '#ffffff',
+    scale: 2,
+    useCORS: true,
+    logging: false
+  }).then(canvas => {
+    hidden.forEach(el => { el.style.display = ''; });
+    restore();
+    return canvas;
+  }).catch(err => {
+    hidden.forEach(el => { el.style.display = ''; });
+    restore();
+    return Promise.reject(err);
+  });
+}
+
+function copyShareImage() {
+  const run = () => {
+    _captureShareContent()
+      .then(canvas => canvas.toBlob(blob => {
+        navigator.clipboard.write([
+          new ClipboardItem({ 'image/png': blob })
+        ]).then(() => toast('이미지가 클립보드에 복사되었습니다!'))
+          .catch(() => toast('클립보드 복사에 실패했습니다.'));
+      }, 'image/png'))
+      .catch(() => toast('이미지 캡처에 실패했습니다.'));
+  };
+
+  if (typeof html2canvas !== 'undefined') {
+    run();
+  } else {
+    toast('라이브러리 로딩 중...');
+    const s = document.createElement('script');
+    s.src    = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+    s.onload = run;
+    s.onerror = () => toast('인터넷 연결이 필요합니다.');
+    document.head.appendChild(s);
+  }
+}
+
+function saveShareImage() {
+  const filename = `timetracker_${dk(cur)}.png`;
+
+  const saveBlob = async (blob) => {
+    // 저장된 폴더 핸들이 있으면 해당 폴더에 직접 저장
+    try {
+      const handle = await _loadDirHandle();
+      if (handle && await _verifyDirPermission(handle)) {
+        const fileHandle = await handle.getFileHandle(filename, { create: true });
+        const writable   = await fileHandle.createWritable();
+        await writable.write(blob);
+        await writable.close();
+        toast(`📁 ${handle.name}에 저장되었습니다!`);
+        return;
+      }
+    } catch (_) {}
+    // 폴더 미설정 or 권한 거부 시 기본 다운로드
+    const a = document.createElement('a');
+    a.download = filename;
+    a.href     = URL.createObjectURL(blob);
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    toast('이미지로 저장되었습니다!');
+  };
+
+  const run = () => {
+    _captureShareContent()
+      .then(canvas => canvas.toBlob(blob => saveBlob(blob).catch(() => toast('이미지 저장에 실패했습니다.')), 'image/png'))
+      .catch(() => toast('이미지 캡처에 실패했습니다.'));
+  };
+
+  if (typeof html2canvas !== 'undefined') {
+    run();
+  } else {
+    toast('라이브러리 로딩 중...');
+    const s = document.createElement('script');
+    s.src    = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+    s.onload = run;
+    s.onerror = () => toast('인터넷 연결이 필요합니다.');
+    document.head.appendChild(s);
+  }
+}
+</script>
+</body>
+</html>
